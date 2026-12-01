@@ -24,6 +24,9 @@ def decide(p,d,o,threshold,margin,max_disagreement,max_distance):
     return np.where(accepted,np.where(p>=threshold,1,0),-1)
 
 def evaluate(pred,y):
+    pred=np.asarray(pred); y=np.asarray(y)
+    if pred.ndim!=1 or y.shape!=pred.shape or not len(y) or not np.isin(pred,[-1,0,1]).all() or not np.isin(y,[0,1]).all():
+        raise ValueError("Invalid prediction or label arrays")
     accepted=pred!=-1
     n=int(accepted.sum())
     negatives=y==0; positives=y==1
