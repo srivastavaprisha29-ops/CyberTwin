@@ -7,7 +7,7 @@ import subprocess
 import sys
 from pathlib import Path
 from audit_provenance import audit
-from evidence_package import package
+from evidence_package import package, snapshot, verify_snapshot
 from training_lineage import verify as verify_training
 from onnx_parity import check as check_parity
 
@@ -57,6 +57,8 @@ def main():
     try:
         if not a.confirm_face_crops:
             raise ValueError("Face-crop inputs required; no automatic full-frame fallback")
+        inputs={k:getattr(a,k) for k in ("model","original_checkpoint","parity_fixture","training_lineage","provenance","calibration","test")}
+        before=snapshot(inputs)
         c=json.loads(a.provenance.read_text())
         validate(a.model,c)
         integrity=audit([a.calibration,a.test])
@@ -72,8 +74,10 @@ def main():
         report["export_parity"]=parity
         report["checkpoint_provenance"]=c
         report["provenance_scope"]="Local hashes and supplied reference parity checked; independent reference authenticity and training lineage remain unverified"
-        inputs={k:getattr(a,k) for k in ("model","original_checkpoint","parity_fixture","training_lineage","provenance","calibration","test")}
+        verify_snapshot(before,inputs)
+        report["input_consistency"]={"pre_post_match":True,"scope":"Endpoint fingerprints; not continuous immutability","snapshot":before}
         report["evidence_package"]=package(report,inputs)
+        verify_snapshot(before,inputs)
         print(json.dumps(report,indent=2,allow_nan=False))
     except (ValueError,OSError,TypeError,KeyError,subprocess.CalledProcessError) as e:
         p.error(str(e))
