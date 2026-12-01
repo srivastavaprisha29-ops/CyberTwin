@@ -239,3 +239,16 @@ class AuditDefectTests(unittest.TestCase):
         from cross_dataset import benchmark
         with self.assertRaises(ValueError): benchmark([],[],"DFDC",.05,20)
         with self.assertRaises(ValueError): benchmark([None]*3,[None]*3,"DFDC",.05,0)
+
+
+class RawLineageAuditTests(unittest.TestCase):
+    def test_independent_group_ids_share_original_source(self):
+        with tempfile.TemporaryDirectory() as d:
+            a,b=Path(d)/"a.csv",Path(d)/"b.csv"
+            a.write_text("source_id,source_ids\ngroup-a,original-1;original-2\n")
+            b.write_text("source_id,source_ids\ngroup-b,original-2;original-3\n")
+            self.assertEqual(read_source_ids(a)&read_source_ids(b),{"raw-lineage:original-2"})
+            b.write_text("source_id,source_ids\ngroup-b,original-3\n")
+            self.assertFalse(read_source_ids(a)&read_source_ids(b))
+            b.write_text("source_id,source_ids\ngroup-b,;\n")
+            with self.assertRaises(ValueError): read_source_ids(b)
