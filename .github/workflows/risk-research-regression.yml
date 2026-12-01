@@ -1,0 +1,31 @@
+name: Risk research regression
+on:
+  pull_request:
+  push:
+    branches: [research/risk-benchmark]
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [20, 22]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Execute regression suite
+        shell: bash
+        run: |
+          set -o pipefail
+          node --test --test-reporter=tap *.test.mjs | tee regression.tap
+      - name: Preserve test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: risk-regression-node-${{ matrix.node }}
+          path: regression.tap
+          if-no-files-found: error
