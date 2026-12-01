@@ -48,3 +48,13 @@ class EvidenceAndCoverageTests(unittest.TestCase):
         m=evaluate(np.array([-1,-1,1,1]),np.array([0,0,1,1]))
         self.assertEqual(m["coverage_gap"],1.)
         self.assertEqual(m["abstained"],2)
+
+
+class BalancedPolicyTests(unittest.TestCase):
+    def test_constraints(self):
+        from selective_media import evaluate,qualifies
+        y=np.array([0,0,1,1])
+        self.assertFalse(qualifies(evaluate(np.array([-1,-1,1,1]),y),.1,.5,.2,.3))
+        self.assertTrue(qualifies(evaluate(np.array([0,-1,1,-1]),y),.1,.5,.2,.3))
+        self.assertFalse(qualifies(evaluate(np.array([1,-1,1,-1]),y),.1,.5,.2,.3))
+        self.assertFalse(qualifies(evaluate(np.full(4,-1),y),.1,.5,.2,.3))
