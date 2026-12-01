@@ -329,3 +329,18 @@ class TrainingMembershipTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,"overlap"): verify(p,config,[m])
             p.write_text("{}")
             with self.assertRaisesRegex(ValueError,"digest"): verify(p,config,[m])
+
+
+class EvidencePackageTests(unittest.TestCase):
+    def test_package(self):
+        from evidence_package import package,digest
+        with tempfile.TemporaryDirectory() as d:
+            inputs={k:Path(d)/k for k in ("model","original_checkpoint","parity_fixture","training_lineage","provenance","calibration","test")}
+            for k,p in inputs.items(): p.write_text(k)
+            h={k:digest(p) for k,p in inputs.items()}
+            report=dict(export_parity=dict(passed=True,model_sha256=h["model"],fixture_sha256=h["parity_fixture"]),training_membership_audit=dict(declared_membership_disjoint=True,membership_sha256=h["training_lineage"]),media_provenance_integrity=dict(integrity_passed=True),checkpoint_provenance=dict(sha256=h["model"],original_checkpoint_sha256=h["original_checkpoint"]),pooled_metrics=dict(candidate=dict(auroc=.9,macro_f1=.85,score_ece=.04,specificity=.96)))
+            evidence=package(report,inputs)
+            self.assertFalse(evidence["scientific_acceptance"])
+            self.assertAlmostEqual(evidence["measured"]["fpr"],.04)
+            inputs["model"].write_text("changed")
+            with self.assertRaisesRegex(ValueError,"digest mismatch"): package(report,inputs)
