@@ -1,4 +1,6 @@
 import csv
+import hashlib
+import os
 import json
 import subprocess
 import sys
@@ -38,12 +40,12 @@ class OnnxFixture(unittest.TestCase):
                 manifests.append(manifest)
                 with manifest.open("w", newline="") as stream:
                     writer = csv.writer(stream)
-                    writer.writerow(["dataset","compression","clip_id","label","path","source_id"])
+                    writer.writerow(["dataset","compression","clip_id","label","path","source_id","source_ids","release","metadata_ref","sha256"])
                     for i, level in enumerate(levels):
                         clip = root / f"{split}-{i}.avi"
                         raw = np.full((5,16,16,3), level, dtype=np.uint8).tobytes()
                         subprocess.run(["ffmpeg","-nostdin","-v","error","-f","rawvideo","-pix_fmt","rgb24","-s","16x16","-r","5","-i","pipe:0","-c:v","ffv1",str(clip)], input=raw, check=True, timeout=30)
-                        writer.writerow(["fixture","lossless",clip.stem,("genuine","manipulated")[i],clip.name,clip.stem])
+                        writer.writerow(["DFDC","lossless",clip.stem,("genuine","manipulated")[i],clip.name,clip.stem,clip.stem,"synthetic","generated",hashlib.sha256(clip.read_bytes()).hexdigest()])
             cmd = [sys.executable,str(ROOT/"research/benchmark_onnx.py"),"--calibration",str(manifests[0]),"--test",str(manifests[1]),"--max-fpr","0","--model",str(model),"--size","16","--mean","0","0","0","--std","1","1","1","--output","probability","--require-source-ids","--compare-aggregation"]
             result = json.loads(subprocess.check_output(cmd, text=True, timeout=180))
             self.assertTrue(result["split_audit"]["source_ids_checked"])
@@ -59,6 +61,26 @@ class OnnxFixture(unittest.TestCase):
             command = [sys.executable,str(ROOT/"research/baseline_lock.py")]
             subprocess.run(command+["freeze",str(config),str(lock)],check=True,timeout=30)
             subprocess.run(command+["verify",str(config),str(lock)],check=True,timeout=30)
+            # Exercise the strict wrapper and reproduction with a synthetic scalar model.
+            def digest(p): return hashlib.sha256(p.read_bytes()).hexdigest()
+            original=root/"original.bin"
+            original.write_bytes(b"synthetic fixture; not Xception weights")
+            parity=root/"parity.npz"
+            inputs=np.stack([np.full((3,16,16),v,dtype=np.float32) for v in (.25,.75)])
+            np.savez(parity,inputs=inputs,probabilities=np.array([.25,.75]))
+            lineage=root/"lineage.json"
+            metadata=dict(original_checkpoint_sha256=digest(original),training_dataset="synthetic",training_split="fixture",source_revision="fixture")
+            lineage.write_text(json.dumps(dict(metadata,source_ids=["unused-training-source"])))
+            provenance=root/"provenance.json"
+            provenance.write_text(json.dumps(dict(metadata,architecture="Xception",source_url="https://example.invalid/synthetic",license="fixture",sha256=digest(model),size=16,mean=[0,0,0],std=[1,1,1],output="probability",input_region="face_crop",export_method="synthetic ReduceMean fixture",parity_fixture_sha256=digest(parity),training_lineage_sha256=digest(lineage))))
+            args=["--model",str(model),"--original-checkpoint",str(original),"--parity-fixture",str(parity),"--training-lineage",str(lineage),"--provenance",str(provenance),"--calibration",str(manifests[0]),"--test",str(manifests[1])]
+            frozen=root/"frozen.json"
+            frozen.write_text(subprocess.check_output([sys.executable,str(ROOT/"research/xception_baseline.py"),*args,"--confirm-face-crops","--max-fpr","0"],text=True,timeout=180))
+            replay=json.loads(subprocess.check_output([sys.executable,str(ROOT/"research/reproduce_benchmark.py"),str(frozen),"--expected-sha256",digest(frozen),*args],text=True,timeout=180))
+            self.assertTrue(replay["reproduced"])
+            self.assertFalse(replay["scientific_acceptance"])
+            if os.environ.get("STRICT_FIXTURE_REPORT"):
+                Path(os.environ["STRICT_FIXTURE_REPORT"]).write_text(json.dumps({"scope":"synthetic ReduceMean; not Xception accuracy","reproduction":replay},allow_nan=False))
             report.write_text("{}")
             self.assertNotEqual(subprocess.run(command+["verify",str(config),str(lock)],capture_output=True,timeout=30).returncode,0)
             manifests[1].write_text(manifests[1].read_text().replace("test-0\n","cal-0\n"))
