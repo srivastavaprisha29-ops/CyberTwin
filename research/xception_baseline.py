@@ -6,6 +6,7 @@ import math
 import subprocess
 import sys
 from pathlib import Path
+from audit_provenance import audit
 
 def digest(p):
     with p.open("rb") as f:
@@ -41,11 +42,13 @@ def main():
             raise ValueError("Face-crop inputs required; no automatic full-frame fallback")
         c=json.loads(a.provenance.read_text())
         validate(a.model,c)
+        integrity=audit([a.calibration,a.test])
         result=subprocess.check_output([sys.executable,str(Path(__file__).with_name("benchmark_onnx.py")),
             "--model",str(a.model),"--calibration",str(a.calibration),"--test",str(a.test),
             "--size",str(c["size"]),"--mean",*map(str,c["mean"]),"--std",*map(str,c["std"]),
             "--output",c["output"],"--max-fpr",str(a.max_fpr),"--require-source-ids"],text=True)
         report=json.loads(result)
+        report["media_provenance_integrity"]=integrity
         report["checkpoint_provenance"]=c
         report["provenance_scope"]="Local hash verified; source, training lineage and export parity require independent evidence"
         print(json.dumps(report,indent=2))
