@@ -127,3 +127,19 @@ class FaceTrackingTests(unittest.TestCase):
         self.assertIsNone(select([],a))
         self.assertEqual(iou(a,a),1)
         self.assertEqual(bounds((0,0,40,40),100,100),(0,0,60,60))
+
+
+class FrequencyTests(unittest.TestCase):
+    def test_spectral_features(self):
+        import numpy as np
+        from frequency_media import features
+        flat=features(np.full((64,64),128,dtype=np.uint8))
+        checker=features((np.indices((64,64)).sum(axis=0)%2*255).astype(np.uint8))
+        self.assertEqual(flat.shape,(14,))
+        self.assertTrue(np.isfinite(flat).all())
+        self.assertTrue(np.isfinite(checker).all())
+        self.assertAlmostEqual(flat[9],0)
+        self.assertGreater(checker[9],flat[9])
+        np.testing.assert_array_equal(checker,features((np.indices((64,64)).sum(axis=0)%2*255).astype(np.uint8)))
+        with self.assertRaises(ValueError):
+            features(np.zeros((8,8)))
