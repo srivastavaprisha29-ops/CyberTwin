@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CyberTwin | Recovery risk lab</title>
 <style>body{font:16px system-ui;background:#11151b;color:#eee;max-width:850px;margin:40px auto;padding:20px}textarea{width:100%;box-sizing:border-box;background:#202630;color:#eee;padding:12px;min-height:150px}button{padding:12px;margin:12px 0}article{border:1px solid #505762;padding:16px;margin:12px 0}h1,h2{font-weight:600}pre{white-space:pre-wrap}</style>
-<main><h1>Recovery risk lab</h1><p>Local, illustrative remediation assessment. Not a compromise probability. Enter account aliases only; never enter passwords or personal identifiers.</p>
+<main><h1>Recovery risk lab</h1><nav aria-label="Risk lab navigation"><a style="color:#b9aaff" href="risk-editor.html">Open visual recovery editor</a></nav><p>Local, illustrative remediation assessment. Not a compromise probability. Enter account aliases only; never enter passwords or personal identifiers.</p>
 <label for="accounts">Accounts (JSON)</label><textarea id="accounts" spellcheck="false">[{"id":"Primary email","criticality":"ordinary","mfa":"none","password":"unique"},{"id":"Secondary email","criticality":"ordinary","mfa":"totp","password":"unique"},{"id":"Bank","criticality":"essential","mfa":"passkey","password":"unique"}]</textarea>
 <label for="edges">Recovery links (JSON, from recovery account to dependent)</label><textarea id="edges" spellcheck="false">[{"from":"Primary email","to":"Secondary email"},{"from":"Secondary email","to":"Bank"}]</textarea>
 <button id="run">Assess recovery risk</button><p id="status" role="status"></p><section id="results" aria-label="Prioritized recommendations"></section></main>
