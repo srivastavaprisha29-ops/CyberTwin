@@ -34,7 +34,10 @@ jobs:
           PIPELINE_REPORT=benchmark-results/pipeline.json python -m unittest discover -s tests -p test_pipeline_integration.py -v
           python -m json.tool benchmark-results/pipeline.json > /dev/null
       - name: ONNX inference fixture
-        run: python -m unittest discover -s tests -p 'test_onnx_fixture.py' -v
+        run: |
+          mkdir -p benchmark-results
+          STRICT_FIXTURE_REPORT=benchmark-results/strict-replay.json python -m unittest discover -s tests -p 'test_onnx_fixture.py' -v
+          python -m json.tool benchmark-results/strict-replay.json > /dev/null
       - name: Synthetic stress benchmarks
         run: |
           mkdir -p benchmark-results
