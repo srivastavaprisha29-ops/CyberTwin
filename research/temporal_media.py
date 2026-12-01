@@ -42,7 +42,7 @@ def sequence(frames):
         delta.mean(0),delta.max(0),np.abs(shifts).mean(0),
         [high,np.max(np.abs(np.diff(signal))) if len(signal)>1 else 0.]])
 
-def benchmark(paths,max_fpr):
+def benchmark(paths,max_fpr, *, export_scores=False):
     from sklearn.pipeline import make_pipeline
     from sklearn.preprocessing import StandardScaler
     from sklearn.linear_model import LogisticRegression
@@ -72,8 +72,11 @@ def benchmark(paths,max_fpr):
     s=fit(spectral); t=fit(temporal)
     combined=fit([np.c_[a,b] for a,b in zip(spectral,temporal)])
     def cmp(a,b): return compare(a[0],b[0],a[1],b[1],max_fpr)
-    return {"temporal_vs_frame_change":cmp(base,t),"temporal_vs_spectral":cmp(s,t),
+    report = {"temporal_vs_frame_change":cmp(base,t),"temporal_vs_spectral":cmp(s,t),
         "combined_vs_spectral":cmp(s,combined),"protocol":{"seed":42,"fps":5,"translation_limit":4,"temporal_features":41}}
+    if export_scores:
+        report["scores"]={"spectral":s,"temporal":t,"combined":combined}
+    return report
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
