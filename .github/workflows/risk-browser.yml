@@ -1,0 +1,25 @@
+name: Recovery editor browser tests
+on:
+  pull_request:
+  push:
+    branches: [research/risk-benchmark]
+permissions:
+  contents: read
+jobs:
+  chromium:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save --package-lock=false @playwright/test@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - name: Serve and test
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 &
+          server=$!
+          trap 'kill "$server"' EXIT
+          for i in {1..20}; do curl -fsS http://127.0.0.1:8765/risk-editor.html >/dev/null && break; sleep 1; done
+          npx playwright test tests/risk-editor.browser.spec.cjs --workers=1
