@@ -1,0 +1,6 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {makeReviewPacket,reviewerExport,reconcileReviews} from './risk-review-packets.mjs';
+const p=makeReviewPacket({schemaVersion:1,kind:'participant-reported-unreviewed',consentAttestation:true,accounts:[{id:'account-1',criticality:'essential',mfa:'none',password:'unique',prediction:.9},{id:'account-2',criticality:'ordinary',mfa:'passkey',password:'unique'}],edges:[]},'case1');
+const review=(id,labels)=>reviewerExport(p,id,p.accounts.map((a,i)=>({id:a.id,label:labels[i]})));
+test('packet strips predictions and requires complete labels',()=>{assert.equal(p.accounts[0].prediction,undefined);assert.throws(()=>reviewerExport(p,'r1',[]));});
+test('agreement and third reviewer adjudication',()=>{const a=review('r1',['urgent','routine']),b=review('r2',['routine','routine']);const x=reconcileReviews(p,a,b);assert.equal(x.observedAgreement,.5);assert.equal(x.kappa,0);assert.equal(x.excluded,1);assert.equal(reconcileReviews(p,a,b,[{id:'account-1',reviewer:'r3',label:'urgent',reason:'rubric'}]).excluded,0);});
+test('reject same reviewer and changed packet',()=>{const a=review('r1',['urgent','routine']);assert.throws(()=>reconcileReviews(p,a,a));assert.throws(()=>reconcileReviews(p,a,{...review('r2',['urgent','routine']),packet:'changed'}));});
