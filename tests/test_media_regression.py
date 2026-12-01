@@ -344,3 +344,23 @@ class EvidencePackageTests(unittest.TestCase):
             self.assertAlmostEqual(evidence["measured"]["fpr"],.04)
             inputs["model"].write_text("changed")
             with self.assertRaisesRegex(ValueError,"digest mismatch"): package(report,inputs)
+
+
+class InputConsistencyTests(unittest.TestCase):
+    def test_changed_inputs(self):
+        from evidence_package import snapshot,verify_snapshot
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            media=root/"media.bin"
+            media.write_bytes(b"original")
+            inputs={k:root/k for k in ("model","calibration","test")}
+            inputs["model"].write_bytes(b"model")
+            for k in ("calibration","test"):
+                inputs[k].write_text("path\nmedia.bin\n")
+            before=snapshot(inputs)
+            self.assertTrue(verify_snapshot(before,inputs))
+            media.write_bytes(b"changed")
+            with self.assertRaisesRegex(ValueError,"inputs changed"): verify_snapshot(before,inputs)
+            media.write_bytes(b"original")
+            inputs["model"].write_bytes(b"changed")
+            with self.assertRaisesRegex(ValueError,"inputs changed"): verify_snapshot(before,inputs)
