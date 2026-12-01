@@ -35,7 +35,15 @@ def evaluate(pred,y):
         "genuine_coverage":float(accepted[negatives].mean()) if negatives.any() else None,
         "manipulated_coverage":float(accepted[positives].mean()) if positives.any() else None}
 
-def benchmark(manifests,score_paths,threshold,max_risk,min_coverage):
+def qualifies(m,max_risk,min_coverage,max_gap,min_class_coverage):
+    return (m["selective_risk"] is not None and m["selective_risk"]<=max_risk
+        and m["coverage"]>=min_coverage and m["coverage_gap"] is not None
+        and m["coverage_gap"]<=max_gap
+        and min(m["genuine_coverage"],m["manipulated_coverage"])>=min_class_coverage)
+
+def benchmark(manifests,score_paths,threshold,max_risk,min_coverage,max_gap=.2,min_class_coverage=.3):
+    if not all(0<=v<=1 for v in (threshold,max_risk,min_coverage,max_gap,min_class_coverage)):
+        raise ValueError("Invalid policy constraints")
     splits=[read_split(p) for p in manifests]
     audits=[(read_source_ids(p),split_fingerprints(s),clip_keys(r for r,_ in s)) for p,s in zip(manifests,splits)]
     for a,b in combinations(audits,2):
@@ -51,18 +59,19 @@ def benchmark(manifests,score_paths,threshold,max_risk,min_coverage):
         for disagreement in (.1,.2,.3,.5,1.):
             pred=decide(p,d,o,threshold,margin,disagreement,distance_limit)
             m=evaluate(pred,y)
-            if m["selective_risk"] is not None and m["selective_risk"]<=max_risk and m["coverage"]>=min_coverage:
-                candidates.append((m["coverage"],-m["selective_risk"],margin,disagreement))
+            if qualifies(m,max_risk,min_coverage,max_gap,min_class_coverage):
+                candidates.append((m["coverage"],-m["coverage_gap"],-m["selective_risk"],margin,disagreement))
     p,d,o=indicators(data[2][1],ref)
     y=np.array([int(r["label"]=="manipulated") for r in data[2][0]])
     if candidates:
-        _,_,margin,disagreement=max(candidates)
+        _,_,_,margin,disagreement=max(candidates)
         pred=decide(p,d,o,threshold,margin,disagreement,distance_limit)
         policy={"margin":margin,"max_disagreement":disagreement,"max_distance":distance_limit}
     else:
         pred=np.full(len(y),-1); policy=None
     curve=[{"margin":m,**evaluate(decide(p,d,o,threshold,m,1.,float("inf")),y)} for m in (0,.025,.05,.1,.2,.3,.4,.5)]
-    return {"policy":policy,"test":evaluate(pred,y),"risk_coverage":curve,
+    test=evaluate(pred,y)
+    return {"policy":policy,"test":test,"held_out_constraints_met":policy is not None and qualifies(test,max_risk,min_coverage,max_gap,min_class_coverage),"constraints":{"max_risk":max_risk,"min_coverage":min_coverage,"max_gap":max_gap,"min_class_coverage":min_class_coverage},"risk_coverage":curve,
         "decisions":[{"dataset":r["dataset"],"compression":r["compression"],"clip_id":r["clip_id"],"decision":{-1:"inconclusive",0:"genuine",1:"manipulated"}[int(v)],"score":float(s),"disagreement":float(a),"ood_proxy":float(b)} for r,v,s,a,b in zip(data[2][0],pred,p,d,o)],
         "scope":"Score-space distance is an OOD proxy, not a validated OOD detector; risk target is empirical, not guaranteed."}
 
@@ -74,11 +83,13 @@ def main():
     p.add_argument("--threshold",type=float,default=.5)
     p.add_argument("--max-risk",type=float,default=.1)
     p.add_argument("--min-coverage",type=float,default=.5)
+    p.add_argument("--max-gap",type=float,default=.2)
+    p.add_argument("--min-class-coverage",type=float,default=.3)
     p.add_argument("--confirm-independent-scores",action="store_true")
     a=p.parse_args()
-    if not a.confirm_independent_scores or not all(0<=v<=1 for v in (a.threshold,a.max_risk,a.min_coverage)): p.error("Invalid protocol")
+    if not a.confirm_independent_scores or not all(0<=v<=1 for v in (a.threshold,a.max_risk,a.min_coverage,a.max_gap,a.min_class_coverage)): p.error("Invalid protocol")
     try:
-        print(json.dumps(benchmark([a.reference,a.policy,a.test],[a.reference_scores,a.policy_scores,a.test_scores],a.threshold,a.max_risk,a.min_coverage),indent=2,allow_nan=False))
+        print(json.dumps(benchmark([a.reference,a.policy,a.test],[a.reference_scores,a.policy_scores,a.test_scores],a.threshold,a.max_risk,a.min_coverage,a.max_gap,a.min_class_coverage),indent=2,allow_nan=False))
     except (ValueError,OSError,KeyError) as e: p.error(str(e))
 
 if __name__=="__main__": main()
