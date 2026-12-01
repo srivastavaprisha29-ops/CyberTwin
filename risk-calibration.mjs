@@ -21,11 +21,15 @@ export function fitPlatt(rows){
 export function fitIsotonic(rows){
  validate(rows);
  if(new Set(rows.map(r=>r.outcome)).size!==2)throw new RangeError('Both classes required');
- const blocks=[];
+ const groups=[];
  for(const r of [...rows].sort((a,b)=>a.score-b.score)){
- const last=blocks.at(-1);
+ const last=groups.at(-1);
  if(last&&last.hi===r.score){last.sum+=r.outcome;last.n++;}
- else blocks.push({hi:r.score,sum:r.outcome,n:1});
+ else groups.push({hi:r.score,sum:r.outcome,n:1});
+ }
+ const blocks=[];
+ for(const group of groups){
+ blocks.push(group);
  while(blocks.length>1){
  const y=blocks.at(-1),x=blocks.at(-2);
  if(x.sum/x.n<=y.sum/y.n)break;
