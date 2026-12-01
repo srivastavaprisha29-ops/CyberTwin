@@ -274,3 +274,24 @@ class StrictProvenanceTests(unittest.TestCase):
             rows[1][0]["sha256"]="0"*64
             write()
             with self.assertRaisesRegex(ValueError,"digest"): audit(paths)
+
+
+class ProvenanceIntegrationTests(unittest.TestCase):
+    def test_preflight_blocks_inference_and_lock(self):
+        import json
+        from unittest.mock import patch
+        import xception_baseline
+        import baseline_lock
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            for name in ("checkpoint","calibration","test","report"):
+                (root/name).write_text("source_id\nlegacy\n")
+            config={name:name for name in ("checkpoint","calibration","test","report")}
+            with self.assertRaisesRegex(ValueError,"Missing provenance"):
+                baseline_lock.snapshot(config,root)
+            (root/"provenance").write_text(json.dumps({}))
+            args=["xception","--model",str(root/"checkpoint"),"--provenance",str(root/"provenance"),"--calibration",str(root/"calibration"),"--test",str(root/"test"),"--confirm-face-crops"]
+            with patch.object(sys,"argv",args), patch.object(xception_baseline,"validate"), patch.object(xception_baseline.subprocess,"check_output") as infer:
+                with self.assertRaises(SystemExit):
+                    xception_baseline.main()
+                infer.assert_not_called()
