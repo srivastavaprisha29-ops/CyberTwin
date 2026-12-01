@@ -384,3 +384,25 @@ class EvidenceReplayTests(unittest.TestCase):
             self.assertTrue(verify(report,inputs)["verified"])
             report["pooled_metrics"]["candidate"]["auroc"]=.99
             with self.assertRaisesRegex(ValueError,"package mismatch"): verify(report,inputs)
+
+
+class BenchmarkReproductionTests(unittest.TestCase):
+    def test_rerun(self):
+        import json
+        from unittest.mock import patch
+        from reproduce_benchmark import reproduce,KEYS,SECTIONS
+        frozen={k:{} for k in SECTIONS}
+        for k in ("baseline_calibration","candidate_calibration"):
+            frozen[k]={"max_false_positive_rate":.05}
+        frozen["pooled_metrics"]={"candidate":{"auroc":.9,"n":10}}
+        inputs={k:Path(k) for k in KEYS}
+        with patch("reproduce_benchmark.verify") as verify, patch("reproduce_benchmark.subprocess.check_output",return_value=json.dumps(frozen)) as run:
+            self.assertTrue(reproduce(frozen,inputs)["reproduced"])
+            self.assertEqual(verify.call_count,2)
+            self.assertIn("--max-fpr",run.call_args.args[0])
+        fresh=json.loads(json.dumps(frozen))
+        fresh["pooled_metrics"]["candidate"]["auroc"]=.8
+        with patch("reproduce_benchmark.verify"), patch("reproduce_benchmark.subprocess.check_output",return_value=json.dumps(fresh)):
+            result=reproduce(frozen,inputs)
+            self.assertFalse(result["reproduced"])
+            self.assertIn("/pooled_metrics/candidate/auroc",result["differences"])
