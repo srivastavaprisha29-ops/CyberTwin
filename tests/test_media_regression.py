@@ -161,3 +161,15 @@ class TemporalTests(unittest.TestCase):
         self.assertGreater(changed[0],static[0])
         with self.assertRaises(ValueError):
             sequence(a[None])
+
+
+class CrossDatasetTests(unittest.TestCase):
+    def test_bootstrap(self):
+        from cross_dataset import bootstrap
+        rows=[dict(dataset="DFDC",compression="raw",clip_id=str(i),source_id=str(i//2),label="genuine" if i%2==0 else "manipulated",score=.1 if i%2==0 else .9) for i in range(8)]
+        a=bootstrap(rows,.5,20)
+        self.assertEqual(a,bootstrap(rows,.5,20))
+        self.assertEqual(a["groups"],4)
+        self.assertEqual(a["valid_replicates"],20)
+        self.assertEqual(a["intervals"]["auroc"],[1.,1.])
+        self.assertEqual(bootstrap(rows[:2],.5,20)["intervals"],{})
