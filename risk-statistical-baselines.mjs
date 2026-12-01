@@ -15,10 +15,13 @@ export function fitRiskBaselines(rows,{iterations=3000,lambda=.01,omit=[]}={}){
  if(prevalence===0||prevalence===1)throw new RangeError('Both training classes required');
  const w=Array(data[0].x.length).fill(0);
  const rate=1/(.25*data.reduce((m,r)=>Math.max(m,r.x.reduce((s,x)=>s+x*x,0)),0)+lambda);
- for(let i=0;i<iterations;i++){
+ const gradient=()=>{
  const g=w.map((v,j)=>j?lambda*v:0);
  for(const {x,y} of data){const e=sigmoid(x.reduce((s,v,j)=>s+v*w[j],0))-y;for(let j=0;j<w.length;j++)g[j]+=e*x[j]/data.length;}
- for(let j=0;j<w.length;j++)w[j]-=rate*g[j];
- }
- return {prevalence,coefficients:[...w],predictPrevalence:()=>prevalence,predictLogistic:r=>sigmoid(encode(r).reduce((s,v,j)=>s+v*w[j],0)),configuration:{iterations,lambda,omit:[...omit]},limitations:['Training labels must be independently reviewed; fixed regularization is not empirically optimized.']};
+ return g;
+ };
+ for(let i=0;i<iterations;i++){const g=gradient();for(let j=0;j<w.length;j++)w[j]-=rate*g[j];}
+ const gradientNorm=Math.hypot(...gradient());
+ const objective=data.reduce((s,{x,y})=>{const z=x.reduce((a,v,j)=>a+v*w[j],0);return s+Math.max(z,0)-y*z+Math.log1p(Math.exp(-Math.abs(z)));},0)/data.length+lambda*w.slice(1).reduce((s,v)=>s+v*v,0)/2;
+ return {diagnostics:{gradientNorm,objective,converged:gradientNorm<=1e-5,tolerance:1e-5},prevalence,coefficients:[...w],predictPrevalence:()=>prevalence,predictLogistic:r=>sigmoid(encode(r).reduce((s,v,j)=>s+v*w[j],0)),configuration:{iterations,lambda,omit:[...omit]},limitations:['Training labels must be independently reviewed; fixed regularization is not empirically optimized.']};
 }
