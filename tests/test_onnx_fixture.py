@@ -83,7 +83,15 @@ class OnnxFixture(unittest.TestCase):
                 Path(os.environ["STRICT_FIXTURE_REPORT"]).write_text(json.dumps({"scope":"synthetic ReduceMean; not Xception accuracy","reproduction":replay},allow_nan=False))
             report.write_text("{}")
             self.assertNotEqual(subprocess.run(command+["verify",str(config),str(lock)],capture_output=True,timeout=30).returncode,0)
-            manifests[1].write_text(manifests[1].read_text().replace("test-0\n","cal-0\n"))
+            with manifests[1].open(newline="") as stream:
+                reader=csv.DictReader(stream)
+                fields=reader.fieldnames
+                rows=list(reader)
+            rows[0]["source_id"]="cal-0"
+            with manifests[1].open("w",newline="") as stream:
+                writer=csv.DictWriter(stream,fieldnames=fields)
+                writer.writeheader()
+                writer.writerows(rows)
             rejected = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
             self.assertNotEqual(rejected.returncode, 0)
             self.assertIn("share source IDs", rejected.stderr)
