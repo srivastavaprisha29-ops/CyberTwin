@@ -27,7 +27,8 @@ def evaluate(pred,y):
     accepted=pred!=-1
     n=int(accepted.sum())
     negatives=y==0; positives=y==1
-    return {"n":len(y),"accepted":n,"coverage":float(accepted.mean()),
+    return {"n":len(y),"accepted":n,"abstained":len(y)-n,"coverage":float(accepted.mean()),
+        "coverage_gap":float(abs(accepted[negatives].mean()-accepted[positives].mean())) if negatives.any() and positives.any() else None,
         "selective_risk":float((pred[accepted]!=y[accepted]).mean()) if n else None,
         "false_positive_rate_all_genuine":float((pred[negatives]==1).mean()) if negatives.any() else None,
         "false_negative_rate_all_manipulated":float((pred[positives]==0).mean()) if positives.any() else None,
