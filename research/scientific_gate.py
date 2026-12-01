@@ -2,6 +2,7 @@
 import argparse
 import json
 import math
+import hashlib
 from pathlib import Path
 
 def failures(report):
@@ -15,11 +16,24 @@ def failures(report):
             errors.append(key)
     return errors
 
+def verify_evidence(path, expected_sha256):
+    raw=path.read_bytes()
+    if hashlib.sha256(raw).hexdigest()!=expected_sha256.lower():
+        raise ValueError("Evidence digest mismatch")
+    report=json.loads(raw)
+    if not isinstance(report,dict):
+        raise ValueError("Expected evidence object")
+    return report
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("report",type=Path)
+    p.add_argument("--expected-sha256",required=True,help="Digest obtained independently from trusted benchmark publisher")
     a=p.parse_args()
-    errors=failures(json.loads(a.report.read_text()))
+    try:
+        errors=failures(verify_evidence(a.report,a.expected_sha256))
+    except (ValueError,OSError) as e:
+        errors=[str(e)]
     print(json.dumps({"passed":not errors,"failures":errors}))
     return int(bool(errors))
 
