@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {assessRecoveryGraph} from './recovery-graph.mjs';
+const account=(id,criticality='ordinary',mfa='none')=>({id,criticality,mfa,password:'unique'});
+const edge=(from,to)=>({from,to});
+const find=(rows,id)=>rows.find(r=>r.id===id);
+test('transitive essential dependency escalates urgency',()=>{const r=find(assessRecoveryGraph([account('a'),account('b'),account('c','essential')],[edge('a','b'),edge('b','c')]),'a');assert.equal(r.urgency,'urgent');assert.deepEqual(r.essentialAccountIds,['c']);assert.equal(r.reachableAccounts,2);});
+test('diamond and duplicate edges count essential account once',()=>{const r=find(assessRecoveryGraph([account('a'),account('b'),account('c'),account('d','essential')],[edge('a','b'),edge('a','c'),edge('b','d'),edge('c','d'),edge('a','b')]),'a');assert.equal(r.essentialDependents,1);assert.equal(r.reachableAccounts,3);});
+test('cycles terminate and exclude origin',()=>{const rows=assessRecoveryGraph([account('a','essential'),account('b','essential'),account('c')],[edge('a','b'),edge('b','a'),edge('c','a')]);assert.equal(find(rows,'a').inRecoveryCycle,true);assert.deepEqual(find(rows,'a').essentialAccountIds,['b']);assert.equal(find(rows,'c').inRecoveryCycle,false);});
+test('protected recovery account is not urgent solely due to dependencies',()=>{const r=find(assessRecoveryGraph([account('a','ordinary','passkey'),account('b','essential')],[edge('a','b')]),'a');assert.equal(r.urgency,'routine');});
+test('isolated account and empty graph',()=>{assert.equal(assessRecoveryGraph([account('a')],[])[0].reachableAccounts,0);assert.deepEqual(assessRecoveryGraph([],[]),[]);});
+test('reject duplicate IDs, dangling edges and self edges',()=>{assert.throws(()=>assessRecoveryGraph([account('a'),account('a')],[]),RangeError);assert.throws(()=>assessRecoveryGraph([account('a')],[edge('a','b')]),RangeError);assert.throws(()=>assessRecoveryGraph([account('a')],[edge('a','a')]),RangeError);});
