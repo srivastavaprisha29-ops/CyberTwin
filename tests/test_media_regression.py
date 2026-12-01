@@ -290,8 +290,25 @@ class ProvenanceIntegrationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,"Missing provenance"):
                 baseline_lock.snapshot(config,root)
             (root/"provenance").write_text(json.dumps({}))
-            args=["xception","--model",str(root/"checkpoint"),"--provenance",str(root/"provenance"),"--calibration",str(root/"calibration"),"--test",str(root/"test"),"--confirm-face-crops"]
+            args=["xception","--model",str(root/"checkpoint"),"--provenance",str(root/"provenance"),"--calibration",str(root/"calibration"),"--test",str(root/"test"),"--confirm-face-crops","--original-checkpoint",str(root/"checkpoint"),"--parity-fixture",str(root/"checkpoint")]
             with patch.object(sys,"argv",args), patch.object(xception_baseline,"validate"), patch.object(xception_baseline.subprocess,"check_output") as infer:
                 with self.assertRaises(SystemExit):
                     xception_baseline.main()
                 infer.assert_not_called()
+
+
+class ExportEnforcementTests(unittest.TestCase):
+    def test_parity_gate(self):
+        from unittest.mock import patch
+        from xception_baseline import verify_export, digest
+        with tempfile.TemporaryDirectory() as d:
+            model,original,fixture=[Path(d)/n for n in ("model","original","fixture")]
+            for p in (model,original,fixture): p.write_bytes(p.name.encode())
+            config=dict(sha256=digest(model),original_checkpoint_sha256=digest(original),parity_fixture_sha256=digest(fixture),output="probability")
+            result=dict(passed=True,model_sha256=digest(model),fixture_sha256=digest(fixture))
+            with patch("xception_baseline.check_parity",return_value=result):
+                self.assertTrue(verify_export(model,original,fixture,config)["passed"])
+            with patch("xception_baseline.check_parity",return_value=dict(result,passed=False)):
+                with self.assertRaisesRegex(ValueError,"parity failed"): verify_export(model,original,fixture,config)
+            original.write_bytes(b"changed")
+            with self.assertRaisesRegex(ValueError,"Original checkpoint"): verify_export(model,original,fixture,config)
