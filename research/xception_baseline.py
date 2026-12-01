@@ -7,6 +7,7 @@ import subprocess
 import sys
 from pathlib import Path
 from audit_provenance import audit
+from evidence_package import package
 from training_lineage import verify as verify_training
 from onnx_parity import check as check_parity
 
@@ -71,7 +72,9 @@ def main():
         report["export_parity"]=parity
         report["checkpoint_provenance"]=c
         report["provenance_scope"]="Local hashes and supplied reference parity checked; independent reference authenticity and training lineage remain unverified"
-        print(json.dumps(report,indent=2))
+        inputs={k:getattr(a,k) for k in ("model","original_checkpoint","parity_fixture","training_lineage","provenance","calibration","test")}
+        report["evidence_package"]=package(report,inputs)
+        print(json.dumps(report,indent=2,allow_nan=False))
     except (ValueError,OSError,TypeError,KeyError,subprocess.CalledProcessError) as e:
         p.error(str(e))
 
