@@ -81,6 +81,11 @@ def run_experiment(train, calibration, test, max_fpr, spatial=False, motion=Fals
     paths = [{path.resolve() for _, path in split} for split in (train, calibration, test)]
     if paths[0] & paths[1] or paths[0] & paths[2] or paths[1] & paths[2]:
         raise ValueError("Training, calibration and held-out splits must use distinct media paths.")
+    from benchmark_onnx import split_fingerprints
+    from itertools import combinations
+    fingerprints=[split_fingerprints(split) for split in (train,calibration,test)]
+    if any(a & b for a,b in combinations(fingerprints,2)):
+        raise ValueError("Cross-split duplicate media bytes")
     labels = [int(row["label"] == "manipulated") for row, _ in train]
     if set(labels) != {0, 1}:
         raise ValueError("Training needs both genuine and manipulated clips.")

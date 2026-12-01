@@ -46,6 +46,8 @@ def bootstrap(rows,threshold,reps=1000,seed=42):
         "intervals":{k:[float(x) for x in np.quantile(v,[.025,.975])] for k,v in values.items()} if valid>=max(20,reps//2) else {}}
 
 def benchmark(manifests,scores,training_domain,max_fpr,reps):
+    if len(manifests)!=3 or len(scores)!=3 or training_domain not in DOMAINS or not isinstance(reps,int) or not 20<=reps<=10000:
+        raise ValueError("Invalid benchmark protocol")
     loaded=[load(p,s) for p,s in zip(manifests,scores)]
     for (_,a),(_,b) in combinations(loaded,2):
         if any(x&y for x,y in zip(a,b)): raise ValueError("Cross-split leakage")

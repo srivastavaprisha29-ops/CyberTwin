@@ -10,6 +10,8 @@ from score_media import FIELDS, decode_frames, manifest_rows
 
 
 def aggregate_scores(scores, mode):
+    if len(scores)==0 or mode not in ("mean","top-quarter","three-frame-window"):
+        raise ValueError("Empty scores or invalid aggregation mode")
     if mode == "three-frame-window":
         width = min(3, len(scores))
         return max(sum(scores[start:start + width]) / width
