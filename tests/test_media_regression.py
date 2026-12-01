@@ -202,3 +202,40 @@ class ScientificGateTests(unittest.TestCase):
         self.assertIn("fpr",failures(dict(r,fpr=.051)))
         self.assertTrue(failures(dict(r,scope="synthetic")))
         self.assertTrue(failures({}))
+
+
+class AuditDefectTests(unittest.TestCase):
+    def test_invalid_pooling(self):
+        for mode in ("mean","top-quarter","three-frame-window"):
+            with self.assertRaises(ValueError): aggregate_scores([],mode)
+        with self.assertRaises(ValueError): aggregate_scores([.5],"unknown")
+
+    def test_duplicate_bytes(self):
+        from learn_media import run_experiment
+        with tempfile.TemporaryDirectory() as d:
+            paths=[Path(d)/str(i) for i in range(3)]
+            for p in paths: p.write_bytes(b"identical")
+            splits=[[(row(str(i),"genuine",0),p)] for i,p in enumerate(paths)]
+            with self.assertRaisesRegex(ValueError,"duplicate media bytes"):
+                run_experiment(*splits,.05)
+
+    def test_conflicting_labels(self):
+        from prepare_datasets import prepare,REQUIRED
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d); media=root/"clip"; media.write_bytes(b"same")
+            inventory=root/"inventory.csv"
+            with inventory.open("w",newline="") as f:
+                w=csv.DictWriter(f,fieldnames=REQUIRED); w.writeheader()
+                for i,label in enumerate(("genuine","manipulated")):
+                    w.writerow(dict(dataset="DFDC",compression="raw",clip_id=str(i),label=label,path=str(media),source_ids=str(i),release="fixture",metadata_ref="fixture"))
+            with self.assertRaisesRegex(ValueError,"Conflicting labels"): prepare(inventory)
+
+    def test_invalid_selective_arrays(self):
+        from selective_media import evaluate
+        for pred,y in (([],[]),([1],[0,1]),([2],[1]),([0],[3])):
+            with self.assertRaises(ValueError): evaluate(pred,y)
+
+    def test_invalid_cross_domain_protocol(self):
+        from cross_dataset import benchmark
+        with self.assertRaises(ValueError): benchmark([],[],"DFDC",.05,20)
+        with self.assertRaises(ValueError): benchmark([None]*3,[None]*3,"DFDC",.05,0)
