@@ -239,3 +239,38 @@ class AuditDefectTests(unittest.TestCase):
         from cross_dataset import benchmark
         with self.assertRaises(ValueError): benchmark([],[],"DFDC",.05,20)
         with self.assertRaises(ValueError): benchmark([None]*3,[None]*3,"DFDC",.05,0)
+
+
+class StrictProvenanceTests(unittest.TestCase):
+    def test_integrity(self):
+        import hashlib
+        from audit_provenance import audit
+        from prepare_datasets import REQUIRED
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            paths=[]
+            rows=[]
+            for i in range(2):
+                path=root/f"{i}.csv"
+                paths.append(path)
+                subset=[]
+                for j,label in enumerate(("genuine","manipulated")):
+                    media=root/f"{i}-{j}.bin"
+                    media.write_bytes(f"{i}-{j}".encode())
+                    subset.append(dict(dataset="DFDC",compression="raw",clip_id=media.stem,label=label,path=str(media),source_ids=f"s{i}",source_id=f"g{i}",release="fixture",metadata_ref="fixture",sha256=hashlib.sha256(media.read_bytes()).hexdigest()))
+                rows.append(subset)
+            def write():
+                for path,subset in zip(paths,rows):
+                    with path.open("w",newline="") as f:
+                        w=csv.DictWriter(f,fieldnames=REQUIRED+("source_id","sha256"))
+                        w.writeheader()
+                        w.writerows(subset)
+            write()
+            self.assertTrue(audit(paths)["integrity_passed"])
+            rows[1][0]["source_ids"]="s0"
+            write()
+            with self.assertRaisesRegex(ValueError,"overlap"): audit(paths)
+            rows[1][0]["source_ids"]="s1"
+            rows[1][0]["sha256"]="0"*64
+            write()
+            with self.assertRaisesRegex(ValueError,"digest"): audit(paths)
