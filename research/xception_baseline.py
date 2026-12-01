@@ -7,6 +7,7 @@ import subprocess
 import sys
 from pathlib import Path
 from audit_provenance import audit
+from training_lineage import verify as verify_training
 from onnx_parity import check as check_parity
 
 def digest(p):
@@ -47,7 +48,7 @@ def verify_export(model, original, fixture, config):
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    for name in ("model","provenance","calibration","test","original-checkpoint","parity-fixture"):
+    for name in ("model","provenance","calibration","test","original-checkpoint","parity-fixture","training-lineage"):
         p.add_argument("--"+name,type=Path,required=True)
     p.add_argument("--max-fpr",type=float,default=.05)
     p.add_argument("--confirm-face-crops",action="store_true")
@@ -58,6 +59,7 @@ def main():
         c=json.loads(a.provenance.read_text())
         validate(a.model,c)
         integrity=audit([a.calibration,a.test])
+        membership=verify_training(a.training_lineage,c,[a.calibration,a.test])
         parity=verify_export(a.model,a.original_checkpoint,a.parity_fixture,c)
         result=subprocess.check_output([sys.executable,str(Path(__file__).with_name("benchmark_onnx.py")),
             "--model",str(a.model),"--calibration",str(a.calibration),"--test",str(a.test),
@@ -65,6 +67,7 @@ def main():
             "--output",c["output"],"--max-fpr",str(a.max_fpr),"--require-source-ids"],text=True)
         report=json.loads(result)
         report["media_provenance_integrity"]=integrity
+        report["training_membership_audit"]=membership
         report["export_parity"]=parity
         report["checkpoint_provenance"]=c
         report["provenance_scope"]="Local hashes and supplied reference parity checked; independent reference authenticity and training lineage remain unverified"
