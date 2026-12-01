@@ -290,7 +290,7 @@ class ProvenanceIntegrationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,"Missing provenance"):
                 baseline_lock.snapshot(config,root)
             (root/"provenance").write_text(json.dumps({}))
-            args=["xception","--model",str(root/"checkpoint"),"--provenance",str(root/"provenance"),"--calibration",str(root/"calibration"),"--test",str(root/"test"),"--confirm-face-crops","--original-checkpoint",str(root/"checkpoint"),"--parity-fixture",str(root/"checkpoint")]
+            args=["xception","--model",str(root/"checkpoint"),"--provenance",str(root/"provenance"),"--calibration",str(root/"calibration"),"--test",str(root/"test"),"--confirm-face-crops","--original-checkpoint",str(root/"checkpoint"),"--parity-fixture",str(root/"checkpoint"),"--training-lineage",str(root/"checkpoint")]
             with patch.object(sys,"argv",args), patch.object(xception_baseline,"validate"), patch.object(xception_baseline.subprocess,"check_output") as infer:
                 with self.assertRaises(SystemExit):
                     xception_baseline.main()
@@ -312,3 +312,20 @@ class ExportEnforcementTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError,"parity failed"): verify_export(model,original,fixture,config)
             original.write_bytes(b"changed")
             with self.assertRaisesRegex(ValueError,"Original checkpoint"): verify_export(model,original,fixture,config)
+
+
+class TrainingMembershipTests(unittest.TestCase):
+    def test_membership(self):
+        import hashlib,json
+        from training_lineage import verify
+        with tempfile.TemporaryDirectory() as d:
+            p,m=Path(d)/"membership.json",Path(d)/"test.csv"
+            config=dict(original_checkpoint_sha256="a"*64,training_dataset="DFDC",training_split="train",source_revision="fixture")
+            p.write_text(json.dumps(dict(config,source_ids=["train-a"])))
+            config["training_lineage_sha256"]=hashlib.sha256(p.read_bytes()).hexdigest()
+            m.write_text("source_ids\ntest-a\n")
+            self.assertTrue(verify(p,config,[m])["declared_membership_disjoint"])
+            m.write_text("source_ids\ntest-a;train-a\n")
+            with self.assertRaisesRegex(ValueError,"overlap"): verify(p,config,[m])
+            p.write_text("{}")
+            with self.assertRaisesRegex(ValueError,"digest"): verify(p,config,[m])
