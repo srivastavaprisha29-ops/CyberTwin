@@ -48,6 +48,19 @@ class OnnxFixture(unittest.TestCase):
             result = json.loads(subprocess.check_output(cmd, text=True, timeout=180))
             self.assertTrue(result["split_audit"]["source_ids_checked"])
             self.assertIn("three_frame_window_vs_top_quarter", result)
+            report = root/"report.json"
+            report.write_text(json.dumps(result))
+            config = root/"config.json"
+            config.write_text(json.dumps(dict(checkpoint=model.name,calibration=manifests[0].name,
+                test=manifests[1].name,report=report.name,preprocessing={"size":16,"mean":[0,0,0],"std":[1,1,1]},
+                aggregation="mean",max_fpr=0,thresholds={"baseline":result["baseline_calibration"]["threshold"],
+                "candidate":result["candidate_calibration"]["threshold"]})))
+            lock = root/"baseline.json"
+            command = [sys.executable,str(ROOT/"research/baseline_lock.py")]
+            subprocess.run(command+["freeze",str(config),str(lock)],check=True,timeout=30)
+            subprocess.run(command+["verify",str(config),str(lock)],check=True,timeout=30)
+            report.write_text("{}")
+            self.assertNotEqual(subprocess.run(command+["verify",str(config),str(lock)],capture_output=True,timeout=30).returncode,0)
             manifests[1].write_text(manifests[1].read_text().replace("test-0\n","cal-0\n"))
             rejected = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
             self.assertNotEqual(rejected.returncode, 0)
