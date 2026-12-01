@@ -113,3 +113,17 @@ class XceptionProvenanceTests(unittest.TestCase):
             model.write_bytes(b"changed")
             with self.assertRaises(ValueError):
                 validate(model,config)
+
+
+class FaceTrackingTests(unittest.TestCase):
+    def test_association(self):
+        from face_tracking import select, bounds, iou
+        a=(10,10,40,40)
+        b=(12,12,40,40)
+        self.assertEqual(select([a]),a)
+        self.assertIsNone(select([a,b]))
+        self.assertEqual(select([b,(100,100,40,40)],a),b)
+        self.assertIsNone(select([a,b],a))
+        self.assertIsNone(select([],a))
+        self.assertEqual(iou(a,a),1)
+        self.assertEqual(bounds((0,0,40,40),100,100),(0,0,60,60))
