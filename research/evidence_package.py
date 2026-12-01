@@ -15,7 +15,7 @@ def snapshot(inputs):
     for name in ("calibration","test"):
         path=inputs[name]
         with path.open(encoding="utf-8-sig",newline="") as f:
-            media[name]=[(row["path"],digest(path.parent/row["path"])) for row in csv.DictReader(f)]
+            media[name]=[[row["path"],digest(path.parent/row["path"])] for row in csv.DictReader(f)]
     return {"files":files,"media":media,"code":{p.name:digest(p) for p in sorted(Path(__file__).parent.glob("*.py"))}}
 
 def verify_snapshot(before, inputs):
