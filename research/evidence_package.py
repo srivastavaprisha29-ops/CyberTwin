@@ -1,5 +1,6 @@
 """Bind local benchmark inputs and results; never attest independent scientific validity."""
 import hashlib
+import csv
 import json
 import math
 from pathlib import Path
@@ -7,6 +8,20 @@ from pathlib import Path
 def digest(path):
     with path.open("rb") as f:
         return hashlib.file_digest(f,"sha256").hexdigest()
+
+def snapshot(inputs):
+    files={k:digest(v) for k,v in inputs.items()}
+    media={}
+    for name in ("calibration","test"):
+        path=inputs[name]
+        with path.open(encoding="utf-8-sig",newline="") as f:
+            media[name]=[(row["path"],digest(path.parent/row["path"])) for row in csv.DictReader(f)]
+    return {"files":files,"media":media,"code":{p.name:digest(p) for p in sorted(Path(__file__).parent.glob("*.py"))}}
+
+def verify_snapshot(before, inputs):
+    if snapshot(inputs)!=before:
+        raise ValueError("Benchmark inputs changed during execution")
+    return True
 
 def package(report, inputs):
     required={"model","original_checkpoint","parity_fixture","training_lineage","provenance","calibration","test"}
