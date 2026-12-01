@@ -19,8 +19,8 @@ def evaluate(rows, threshold):
             for key in ("dataset", "compression", "clip_id", "label")
         )
         try:
-            score = float(row.get("score") or "")
-        except ValueError as exc:
+            score = float(row.get("score", ""))
+        except (ValueError, TypeError) as exc:
             raise ValueError(f"Line {line}: expected a numeric score.") from exc
         if not all((dataset, compression, clip)) or label not in {"genuine", "manipulated"}:
             raise ValueError(f"Line {line}: missing identifiers or invalid label.")

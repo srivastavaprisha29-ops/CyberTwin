@@ -173,3 +173,32 @@ class FusionTests(unittest.TestCase):
         for w in ([0,0,0],[-1,1,1],[1,float("nan"),1]):
             with self.assertRaises(ValueError):
                 weighted(x,w)
+
+
+class CrossDatasetTests(unittest.TestCase):
+    def test_bootstrap(self):
+        from cross_dataset import bootstrap
+        rows=[dict(dataset="DFDC",compression="raw",clip_id=str(i),source_id=str(i//2),label="genuine" if i%2==0 else "manipulated",score=.1 if i%2==0 else .9) for i in range(8)]
+        a=bootstrap(rows,.5,20)
+        self.assertEqual(a,bootstrap(rows,.5,20))
+        self.assertEqual(a["groups"],4)
+        self.assertEqual(a["valid_replicates"],20)
+        self.assertEqual(a["intervals"]["auroc"],[1.,1.])
+        self.assertEqual(bootstrap(rows[:2],.5,20)["intervals"],{})
+
+
+class ScientificGateTests(unittest.TestCase):
+    def test_zero_numeric_score(self):
+        from evaluate_media import evaluate, calibrate
+        rows=[dict(dataset="fixture",compression="raw",clip_id="a",label="genuine",score=0.0),dict(dataset="fixture",compression="raw",clip_id="b",label="manipulated",score=1.0)]
+        evaluate(rows,.5)
+        calibrate(rows,0.)
+        rows[0]["score"]=None
+        with self.assertRaises(ValueError): evaluate(rows,.5)
+    def test_release_gate(self):
+        from scientific_gate import failures
+        r=dict(scope="real_held_out",checkpoint_verified=True,source_audit_verified=True,training_independence_verified=True,required_regressions_passed=True,auroc=.9,macro_f1=.85,fpr=.05,score_ece=.05,cross_dataset_min_auroc=.8)
+        self.assertEqual(failures(r),[])
+        self.assertIn("fpr",failures(dict(r,fpr=.051)))
+        self.assertTrue(failures(dict(r,scope="synthetic")))
+        self.assertTrue(failures({}))
