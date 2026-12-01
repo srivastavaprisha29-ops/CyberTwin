@@ -5,6 +5,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "research"))
+from media_metrics import metrics
 from evaluate_media import evaluate, calibrate
 from score_onnx import aggregate_scores
 from benchmark_onnx import read_source_ids, split_fingerprints
@@ -29,6 +30,18 @@ class MediaRegression(unittest.TestCase):
                      [row("a", "genuine", .2)] * 2):
             with self.assertRaises(ValueError):
                 evaluate(rows, .5)
+
+    def test_metrics(self):
+        perfect = metrics([row("a","genuine",0),row("b","manipulated",1)], .5)
+        for key in ("auroc","macro_f1","balanced_accuracy"):
+            self.assertEqual(perfect[key],1)
+        self.assertEqual(perfect["score_ece"],0)
+        self.assertEqual(perfect["score_brier"],0)
+        tied = metrics([row("a","genuine",.5),row("b","manipulated",.5)], .5)
+        self.assertEqual(tied["auroc"],.5)
+        self.assertAlmostEqual(tied["macro_f1"],1/3)
+        self.assertEqual(tied["score_brier"],.25)
+        self.assertIsNone(metrics([row("a","genuine",.1)], .5)["auroc"])
 
     def test_pooling(self):
         scores = [0., 1., 1., 0., 0., 0., 0., 0.]
