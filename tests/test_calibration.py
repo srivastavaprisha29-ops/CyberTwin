@@ -29,3 +29,22 @@ class SelectiveTests(unittest.TestCase):
         self.assertIsNone(evaluate(np.full(4,-1),np.array([0,1,0,1]))["selective_risk"])
         _,_,d=indicators(np.array([[1.,1.,1.]]),np.array([[.1,.1,.1],[.2,.2,.2]]))
         self.assertGreater(d[0],2)
+
+
+class EvidenceAndCoverageTests(unittest.TestCase):
+    def test_evidence(self):
+        import hashlib
+        import tempfile
+        from scientific_gate import verify_evidence
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d)/"evidence.json"
+            p.write_bytes(b'{"scope":"synthetic"}')
+            digest=hashlib.sha256(p.read_bytes()).hexdigest()
+            self.assertEqual(verify_evidence(p,digest)["scope"],"synthetic")
+            p.write_bytes(b'{}')
+            with self.assertRaises(ValueError): verify_evidence(p,digest)
+    def test_class_gap(self):
+        from selective_media import evaluate
+        m=evaluate(np.array([-1,-1,1,1]),np.array([0,0,1,1]))
+        self.assertEqual(m["coverage_gap"],1.)
+        self.assertEqual(m["abstained"],2)
