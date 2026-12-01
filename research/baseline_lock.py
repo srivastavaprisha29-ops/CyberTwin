@@ -3,6 +3,7 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+from audit_provenance import audit
 from benchmark_onnx import read_split, read_source_ids, split_fingerprints
 from evaluate_media import clip_keys
 
@@ -15,6 +16,7 @@ def snapshot(config, root):
     for key in ("checkpoint","calibration","test","report"):
         files[key] = digest(root / config[key])
     cal, test = (root/config[k] for k in ("calibration","test"))
+    integrity=audit([cal,test])
     a,b = read_split(cal),read_split(test)
     if not a or not b:
         raise ValueError("Empty split")
@@ -31,7 +33,7 @@ def snapshot(config, root):
             "clip_id":row["clip_id"],"sha256":digest(path)} for row,path in rows),
             key=lambda x:(x["dataset"],x["compression"],x["clip_id"]))
     code = {p.name:digest(p) for p in sorted(Path(__file__).parent.glob("*.py"))}
-    return {"schema":1,"config":config,"files":files,"media":media,"research_code":code}
+    return {"schema":2,"media_provenance_integrity":integrity,"config":config,"files":files,"media":media,"research_code":code}
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
