@@ -1,3 +1,4 @@
+import {evaluateRobustness} from './risk-robustness.mjs';
 import {auditDataset} from './dataset-provenance.mjs';
 import {assessRecoveryGraph} from './recovery-graph.mjs';
 import {assessAccount} from './context-risk.mjs';
@@ -6,7 +7,7 @@ import {selectRiskRegularization} from './risk-model-selection.mjs';
 import {fitPlatt,fitIsotonic} from './risk-calibration.mjs';
 import {evaluateRisk} from './risk-benchmark.mjs';
 import {pairedBrierInterval} from './risk-uncertainty.mjs';
-export function compareRiskModels(rows,edges,{optimize=false,selectionOptions={},calibrate=false}={}){
+export function compareRiskModels(rows,edges,{optimize=false,selectionOptions={},calibrate=false,robustness=false}={}){
  const audit=auditDataset(rows),byId=new Map(rows.map(r=>[r.id,r]));
  for(const {from,to} of edges){const a=byId.get(from),b=byId.get(to);if(!a||!b||a.split!==b.split||a.subjectGroup!==b.subjectGroup)throw new RangeError('Recovery edge crosses independent group or split');}
  const graph=new Map(assessRecoveryGraph(rows,edges).map(r=>[r.id,r]));
@@ -32,5 +33,6 @@ export function compareRiskModels(rows,edges,{optimize=false,selectionOptions={}
  const results=Object.fromEntries(Object.entries(methods).map(([method,predict])=>{const paired=predictions.map(r=>({id:r.id,group:root(r.id),outcome:r.outcome,baseline:r[name],candidate:predict(r[name])}));return [method,{metrics:evaluateRisk(paired.map(r=>({probability:r.candidate,outcome:r.outcome}))),interval:pairedBrierInterval(paired,{confidence:.9875})}];}));
  return [name,{calibrationCount:fitRows.length,raw:metrics[name],methods:results}];
  })):null;
- return {audit,metrics,policyMetrics,interval,calibration,optimization:{direct:{selection:directFit.selection,diagnostics:dm.diagnostics},transitive:{selection:transitiveFit.selection,diagnostics:tm.diagnostics}},releaseEligible:false,limitations:[calibrate?'Calibration fitted only on calibration split; four paired comparisons use Bonferroni-adjusted intervals.':'Uncalibrated logistic baselines; calibration split reserved.','Policy decisions are not probabilities; accuracy is conditional on coverage.','Observed provenance and independent labels require external verification.']};
+ const robustnessReport=robustness?Object.fromEntries([['directLogistic',d],['transitiveLogistic',t]].map(([name,data])=>{const scores=new Map(predictions.map(r=>[r.id,r[name]]));return [name,evaluateRobustness(data.filter(r=>r.split==='train'),data.filter(r=>r.split==='test').map(r=>({...r,probability:scores.get(r.id)})))];})):null;
+ return {audit,metrics,policyMetrics,interval,calibration,robustness:robustnessReport,optimization:{direct:{selection:directFit.selection,diagnostics:dm.diagnostics},transitive:{selection:transitiveFit.selection,diagnostics:tm.diagnostics}},releaseEligible:false,limitations:[calibrate?'Calibration fitted only on calibration split; four paired comparisons use Bonferroni-adjusted intervals.':'Uncalibrated logistic baselines; calibration split reserved.','Policy decisions are not probabilities; accuracy is conditional on coverage.','Observed provenance and independent labels require external verification.']};
 }
