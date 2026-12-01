@@ -1,0 +1,54 @@
+import csv
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "research"))
+from evaluate_media import evaluate, calibrate
+from score_onnx import aggregate_scores
+from benchmark_onnx import read_source_ids, split_fingerprints
+
+def row(clip, label, score):
+    return dict(dataset="fixture", compression="high", clip_id=clip, label=label, score=str(score))
+
+class MediaRegression(unittest.TestCase):
+    def test_threshold_and_counts(self):
+        rows = [row("a", "genuine", .1), row("b", "manipulated", .5),
+                row("c", "genuine", .8), row("d", "manipulated", .2)]
+        result = evaluate(rows, .5)["strata"][0]
+        self.assertEqual([result[k] for k in ("tp", "fp", "tn", "fn")], [1, 1, 1, 1])
+
+    def test_calibration(self):
+        result = calibrate([row("a", "genuine", .2), row("b", "manipulated", .8)], 0)
+        self.assertEqual(result["threshold"], .8)
+        self.assertEqual(result["recall"], 1)
+
+    def test_invalid_scores_and_duplicates(self):
+        for rows in ([row("a", "genuine", float("nan"))],
+                     [row("a", "genuine", .2)] * 2):
+            with self.assertRaises(ValueError):
+                evaluate(rows, .5)
+
+    def test_pooling(self):
+        scores = [0., 1., 1., 0., 0., 0., 0., 0.]
+        self.assertAlmostEqual(aggregate_scores(scores, "mean"), .25)
+        self.assertAlmostEqual(aggregate_scores(scores, "top-quarter"), 1.)
+        self.assertAlmostEqual(aggregate_scores(scores, "three-frame-window"), 2/3)
+
+    def test_source_and_byte_fingerprints(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            a, b = root / "a", root / "b"
+            a.write_bytes(b"same")
+            b.write_bytes(b"same")
+            self.assertEqual(split_fingerprints([({}, a)]), split_fingerprints([({}, b)]))
+            manifest = root / "manifest.csv"
+            manifest.write_text("source_id\nsource-a\n", encoding="utf-8")
+            self.assertEqual(read_source_ids(manifest), {"source-a"})
+            manifest.write_text("source_id,clip_id\n,a\n", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                read_source_ids(manifest)
+
+if __name__ == "__main__":
+    unittest.main()

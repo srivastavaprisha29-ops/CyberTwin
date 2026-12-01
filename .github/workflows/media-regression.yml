@@ -1,0 +1,42 @@
+name: Offline media regression
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  media:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          python -m pip install --timeout 60 --retries 3 numpy==2.2.6 scikit-learn==1.6.1 onnx==1.17.0 onnxruntime==1.21.0
+      - name: Compile and test
+        run: |
+          python -m compileall -q research
+          python -m unittest discover -s tests -p 'test_media_regression.py' -v
+      - name: ONNX inference fixture
+        run: python -m unittest discover -s tests -p 'test_onnx_fixture.py' -v
+      - name: Synthetic stress benchmarks
+        run: |
+          mkdir -p benchmark-results
+          python research/stress_media.py > benchmark-results/original.json
+          python research/stress_media.py --fresh --ablation > benchmark-results/fresh.json
+          python -m json.tool benchmark-results/original.json > /dev/null
+          python -m json.tool benchmark-results/fresh.json > /dev/null
+      - uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-media-benchmarks
+          path: benchmark-results/
