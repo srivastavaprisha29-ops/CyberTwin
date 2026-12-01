@@ -143,3 +143,15 @@ class FrequencyTests(unittest.TestCase):
         np.testing.assert_array_equal(checker,features((np.indices((64,64)).sum(axis=0)%2*255).astype(np.uint8)))
         with self.assertRaises(ValueError):
             features(np.zeros((8,8)))
+
+
+class FusionTests(unittest.TestCase):
+    def test_weighted(self):
+        import numpy as np
+        from fusion_media import weighted
+        x=np.array([[0.,.5,1.],[1.,0.,0.]])
+        np.testing.assert_allclose(weighted(x,[1,1,1]),[.5,1/3])
+        np.testing.assert_allclose(weighted(x,[0,0,2]),[1,0])
+        for w in ([0,0,0],[-1,1,1],[1,float("nan"),1]):
+            with self.assertRaises(ValueError):
+                weighted(x,w)
