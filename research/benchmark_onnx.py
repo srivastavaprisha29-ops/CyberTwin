@@ -40,6 +40,11 @@ def read_source_ids(path):
             if not source:
                 raise ValueError(f"{path}:{line}: source_id must be nonempty.")
             ids.add(source)
+            if "source_ids" in reader.fieldnames:
+                lineage = {s.strip() for s in (row.get("source_ids") or "").split(";") if s.strip()}
+                if not lineage:
+                    raise ValueError(f"{path}:{line}: source_ids must be nonempty when supplied.")
+                ids.update("raw-lineage:" + s for s in lineage)
         return ids
 
 
