@@ -364,3 +364,23 @@ class InputConsistencyTests(unittest.TestCase):
             media.write_bytes(b"original")
             inputs["model"].write_bytes(b"changed")
             with self.assertRaisesRegex(ValueError,"inputs changed"): verify_snapshot(before,inputs)
+
+
+class EvidenceReplayTests(unittest.TestCase):
+    def test_saved_report(self):
+        import json
+        from evidence_package import package,digest,snapshot
+        from verify_evidence import verify
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            inputs={k:root/k for k in ("model","original_checkpoint","parity_fixture","training_lineage","provenance","calibration","test")}
+            for k,p in inputs.items(): p.write_text(k)
+            (root/"media").write_bytes(b"fixture")
+            for k in ("calibration","test"): inputs[k].write_text("path\nmedia\n")
+            h={k:digest(p) for k,p in inputs.items()}
+            report=dict(export_parity=dict(passed=True,model_sha256=h["model"],fixture_sha256=h["parity_fixture"]),training_membership_audit=dict(declared_membership_disjoint=True,membership_sha256=h["training_lineage"]),media_provenance_integrity=dict(integrity_passed=True),checkpoint_provenance=dict(sha256=h["model"],original_checkpoint_sha256=h["original_checkpoint"]),pooled_metrics=dict(candidate=dict(auroc=.9,macro_f1=.85,score_ece=.04,specificity=.96)),input_consistency=dict(pre_post_match=True,snapshot=snapshot(inputs)))
+            report["evidence_package"]=package(report,inputs)
+            report=json.loads(json.dumps(report))
+            self.assertTrue(verify(report,inputs)["verified"])
+            report["pooled_metrics"]["candidate"]["auroc"]=.99
+            with self.assertRaisesRegex(ValueError,"package mismatch"): verify(report,inputs)
