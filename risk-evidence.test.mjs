@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {evaluateVerifiedEvidence} from './risk-evidence.mjs';
+const rows=['train','calibration','calibration','test','test'].map((split,i)=>({id:String(i),sourceId:'s'+i,subjectGroup:'g'+i,contentHash:createHash('sha256').update('fixture'+i).digest('hex'),evidence:'fixture'+i,split,label:i%2,labelOrigin:'synthetic fixture',license:'test fixture',kind:'synthetic'}));
+const predictions=rows.slice(1).map(r=>({id:r.id,score:r.label?.8:.2}));
+test('verified fixture binds labels and scores but cannot authorize release',()=>{const r=evaluateVerifiedEvidence(rows,predictions);assert.equal(r.audit.total,5);assert.equal(r.releaseEligible,false);assert.equal(r.predictionFingerprint,evaluateVerifiedEvidence([...rows].reverse(),[...predictions].reverse()).predictionFingerprint);});
+test('reject tampered evidence',()=>assert.throws(()=>evaluateVerifiedEvidence([{...rows[0],evidence:'changed'},...rows.slice(1)],predictions),/hash mismatch/));
+test('reject missing and duplicate predictions',()=>{assert.throws(()=>evaluateVerifiedEvidence(rows,predictions.slice(1)),/Missing/);assert.throws(()=>evaluateVerifiedEvidence(rows,[...predictions,predictions[0]]),/binding/);});
+test('reject training or unknown prediction IDs',()=>{for(const id of ['0','unknown'])assert.throws(()=>evaluateVerifiedEvidence(rows,[...predictions,{id,score:.5}]),/binding/);});

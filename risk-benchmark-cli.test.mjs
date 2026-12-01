@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {mkdtempSync,writeFileSync,readFileSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {buildReport,runBenchmark} from './risk-benchmark-cli.mjs';
+const rows=['train','calibration','calibration','test','test'].map((split,i)=>({id:String(i),sourceId:'s'+i,subjectGroup:'g'+i,evidence:'fixture'+i,contentHash:createHash('sha256').update('fixture'+i).digest('hex'),split,label:i%2,labelOrigin:'fixture',license:'fixture',kind:'synthetic'}));
+const input={rows,predictions:rows.slice(1).map(r=>({id:r.id,score:r.label?.8:.2}))};
+test('deterministic report and fingerprint',()=>{const a=buildReport(input),b=buildReport(input);assert.deepEqual(a,b);const {reportFingerprint,...body}=a;assert.equal(reportFingerprint,createHash('sha256').update(JSON.stringify(body)).digest('hex'));assert.equal(a.releaseEligible,false);});
+test('CLI writes valid JSON without overwriting evidence',()=>{const dir=mkdtempSync(join(tmpdir(),'risk-report-'));try{const src=join(dir,'input.json'),out=join(dir,'report.json');writeFileSync(src,JSON.stringify(input));const r=runBenchmark([src,out]);assert.deepEqual(JSON.parse(readFileSync(out,'utf8')),r);assert.throws(()=>runBenchmark([src,out]),/EEXIST/);assert.throws(()=>runBenchmark([src,src]),/EEXIST/);}finally{rmSync(dir,{recursive:true,force:true});}});
+test('invalid arguments and tampered evidence rejected',()=>{assert.throws(()=>runBenchmark([]),/Usage/);assert.throws(()=>buildReport({...input,rows:[{...rows[0],evidence:'tampered'},...rows.slice(1)]}),/hash mismatch/);});

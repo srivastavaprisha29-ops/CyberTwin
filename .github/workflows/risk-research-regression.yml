@@ -29,3 +29,19 @@ jobs:
           name: risk-regression-node-${{ matrix.node }}
           path: regression.tap
           if-no-files-found: error
+      - name: Generate and verify synthetic benchmark report
+        shell: bash
+        run: |
+          node risk-benchmark-fixture.mjs > synthetic-input.json
+          node risk-benchmark-cli.mjs synthetic-input.json synthetic-report.json
+          node risk-benchmark-cli.mjs synthetic-input.json repeated-report.json
+          cmp synthetic-report.json repeated-report.json
+          node --input-type=module -e "import fs from 'node:fs'; import assert from 'node:assert/strict'; const r=JSON.parse(fs.readFileSync('synthetic-report.json','utf8')); assert.equal(r.releaseEligible,false); assert.equal(r.audit.syntheticCount,100); assert.equal(r.audit.total,100);"
+      - name: Preserve synthetic benchmark evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-risk-benchmark-node-${{ matrix.node }}
+          path: |
+            synthetic-input.json
+            synthetic-report.json
+          if-no-files-found: error
