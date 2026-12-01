@@ -4,6 +4,7 @@ import argparse
 import csv
 import json
 
+from media_metrics import metrics
 from evaluate_media import calibrate, clip_keys, evaluate, read_scores
 
 
@@ -46,6 +47,10 @@ def compare(baseline_cal, candidate_cal, baseline_test, candidate_test, max_fpr)
         "baseline_calibration": baseline_point,
         "candidate_calibration": candidate_point,
         "held_out": strata,
+        "pooled_metrics": {
+            "baseline": metrics(baseline_test, baseline_point["threshold"]),
+            "candidate": metrics(candidate_test, candidate_point["threshold"]),
+        },
     }
 
 
