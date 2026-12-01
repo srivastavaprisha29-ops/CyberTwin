@@ -25,6 +25,7 @@ def prepare(inventory, seed=42):
             parent[max(a,b)]=min(a,b)
     rows=[]
     seen=set()
+    digest_labels={}
     with inventory.open(encoding="utf-8-sig",newline="") as f:
         reader=csv.DictReader(f)
         if not set(REQUIRED)<=set(reader.fieldnames or []):
@@ -40,6 +41,9 @@ def prepare(inventory, seed=42):
             path=(inventory.parent/row["path"]).resolve()
             with path.open("rb") as media:
                 digest=hashlib.file_digest(media,"sha256").hexdigest()
+            if digest in digest_labels and digest_labels[digest]!=row["label"]:
+                raise ValueError("Conflicting labels for identical media bytes")
+            digest_labels[digest]=row["label"]
             sources=sorted(set(s.strip() for s in row["source_ids"].split(";") if s.strip()))
             if not sources:
                 raise ValueError("Missing source lineage")
