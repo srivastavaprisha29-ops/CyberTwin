@@ -22,6 +22,16 @@ class OnnxFixture(unittest.TestCase):
                 "fixture", [helper.make_tensor_value_info("input", TensorProto.FLOAT, [1,3,16,16])],
                 [helper.make_tensor_value_info("score", TensorProto.FLOAT, [1])])
             onnx.save(helper.make_model(graph, opset_imports=[helper.make_opsetid("", 13)], ir_version=9), model)
+            latency = json.loads(subprocess.check_output([sys.executable,
+                str(ROOT/"research/benchmark_latency.py"),"--model",str(model),
+                "--size","16","--warmup","2","--runs","10"],text=True,timeout=60))
+            stats = latency["metrics"]
+            self.assertEqual(stats["runs"],10)
+            self.assertEqual(len(latency["samples_ms"]),10)
+            self.assertGreater(stats["p50_ms"],0)
+            self.assertLessEqual(stats["p50_ms"],stats["p95_ms"])
+            self.assertLessEqual(stats["p95_ms"],stats["p99_ms"])
+            self.assertGreater(stats["frames_per_second"],0)
             manifests = []
             for split, levels in (("cal", (30, 220)), ("test", (40, 210))):
                 manifest = root / (split + ".csv")
