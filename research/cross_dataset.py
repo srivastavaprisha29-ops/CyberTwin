@@ -41,7 +41,7 @@ def bootstrap(rows,threshold,reps=1000,seed=42):
         m=metrics(sample,threshold)
         valid+=1
         for k,v in m.items():
-            if isinstance(v,(int,float)) and np.isfinite(v): values.setdefault(k,[]).append(v)
+            if k not in ("n","threshold","ece_bins") and isinstance(v,(int,float)) and np.isfinite(v): values.setdefault(k,[]).append(v)
     return {"groups":len(keys),"valid_replicates":valid,"requested_replicates":reps,
         "intervals":{k:[float(x) for x in np.quantile(v,[.025,.975])] for k,v in values.items()} if valid>=max(20,reps//2) else {}}
 
@@ -70,7 +70,7 @@ def benchmark(manifests,scores,training_domain,max_fpr,reps):
             b=report([r for r in rows if r["compression"]==c])
             out["compression"][c]={"internal":a,"external":b}
         if "metrics" in out:
-            out["delta_external_minus_internal"]={k:v-base["metrics"][k] for k,v in out["metrics"].items() if isinstance(v,(int,float)) and isinstance(base["metrics"].get(k),(int,float))}
+            out["delta_external_minus_internal"]={k:v-base["metrics"][k] for k,v in out["metrics"].items() if k not in ("n","threshold","ece_bins") and isinstance(v,(int,float)) and isinstance(base["metrics"].get(k),(int,float))}
         result[target]=out
     return {"training_domain":training_domain,"threshold":threshold,"internal":base,"external":result,"bootstrap_seed":42,"training_independence":"operator attested"}
 
