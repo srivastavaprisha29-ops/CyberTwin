@@ -94,3 +94,22 @@ class DatasetSplitTests(unittest.TestCase):
                     self.assertFalse(g & h)
             for rows in a.values():
                 self.assertEqual({r["label"] for r in rows},{"genuine","manipulated"})
+
+
+class XceptionProvenanceTests(unittest.TestCase):
+    def test_checkpoint_integrity(self):
+        from xception_baseline import validate, digest
+        with tempfile.TemporaryDirectory() as tmp:
+            model=Path(tmp)/"fixture.onnx"
+            model.write_bytes(b"fixture")
+            config=dict(architecture="Xception",source_url="https://example.org/model",
+                source_revision="fixture",license="fixture",training_dataset="fixture",
+                training_split="fixture",sha256=digest(model),original_checkpoint_sha256="a"*64,
+                size=299,mean=[.5]*3,std=[.5]*3,output="probability",
+                input_region="face_crop",export_method="fixture")
+            validate(model,config)
+            with self.assertRaises(ValueError):
+                validate(model,{**config,"input_region":"full_frame"})
+            model.write_bytes(b"changed")
+            with self.assertRaises(ValueError):
+                validate(model,config)
