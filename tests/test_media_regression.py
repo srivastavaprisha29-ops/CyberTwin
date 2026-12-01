@@ -143,3 +143,21 @@ class FrequencyTests(unittest.TestCase):
         np.testing.assert_array_equal(checker,features((np.indices((64,64)).sum(axis=0)%2*255).astype(np.uint8)))
         with self.assertRaises(ValueError):
             features(np.zeros((8,8)))
+
+
+class TemporalTests(unittest.TestCase):
+    def test_translation_and_sequence(self):
+        import numpy as np
+        from temporal_media import align, sequence
+        a=np.random.default_rng(42).integers(0,256,(64,64),dtype=np.uint8)
+        b=np.roll(a,2,axis=1)
+        shift,residual=align(a.astype(float),b.astype(float))
+        self.assertEqual(shift,(0,2))
+        self.assertEqual(np.max(np.abs(residual)),0)
+        static=sequence(np.stack([a,a,a]))
+        changed=sequence(np.stack([a,a,255-a]))
+        self.assertEqual(static.shape,(41,))
+        self.assertTrue(np.isfinite(changed).all())
+        self.assertGreater(changed[0],static[0])
+        with self.assertRaises(ValueError):
+            sequence(a[None])
