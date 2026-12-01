@@ -65,3 +65,32 @@ class MediaRegression(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DatasetSplitTests(unittest.TestCase):
+    def test_connected_sources(self):
+        import csv
+        import tempfile
+        from pathlib import Path
+        from prepare_datasets import prepare, REQUIRED
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            inventory=root/"inventory.csv"
+            with inventory.open("w",newline="") as f:
+                writer=csv.DictWriter(f,fieldnames=REQUIRED)
+                writer.writeheader()
+                for i in range(12):
+                    for label in ("genuine","manipulated"):
+                        clip=f"{i}-{label}"
+                        (root/clip).write_bytes(clip.encode())
+                        writer.writerow(dict(dataset="DFDC",compression="native",clip_id=clip,
+                            label=label,path=clip,source_ids=f"source-{i}",release="fixture",metadata_ref="fixture"))
+            a=prepare(inventory)
+            self.assertEqual(a,prepare(inventory))
+            self.assertEqual(sum(map(len,a.values())),24)
+            groups=[{r["source_id"] for r in rows} for rows in a.values()]
+            for i,g in enumerate(groups):
+                for h in groups[i+1:]:
+                    self.assertFalse(g & h)
+            for rows in a.values():
+                self.assertEqual({r["label"] for r in rows},{"genuine","manipulated"})
