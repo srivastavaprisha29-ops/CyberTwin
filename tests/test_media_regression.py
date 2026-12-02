@@ -252,3 +252,170 @@ class RawLineageAuditTests(unittest.TestCase):
             self.assertFalse(read_source_ids(a)&read_source_ids(b))
             b.write_text("source_id,source_ids\ngroup-b,;\n")
             with self.assertRaises(ValueError): read_source_ids(b)
+
+
+class StrictProvenanceTests(unittest.TestCase):
+    def test_integrity(self):
+        import hashlib
+        from audit_provenance import audit
+        from prepare_datasets import REQUIRED
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            paths=[]
+            rows=[]
+            for i in range(2):
+                path=root/f"{i}.csv"
+                paths.append(path)
+                subset=[]
+                for j,label in enumerate(("genuine","manipulated")):
+                    media=root/f"{i}-{j}.bin"
+                    media.write_bytes(f"{i}-{j}".encode())
+                    subset.append(dict(dataset="DFDC",compression="raw",clip_id=media.stem,label=label,path=str(media),source_ids=f"s{i}",source_id=f"g{i}",release="fixture",metadata_ref="fixture",sha256=hashlib.sha256(media.read_bytes()).hexdigest()))
+                rows.append(subset)
+            def write():
+                for path,subset in zip(paths,rows):
+                    with path.open("w",newline="") as f:
+                        w=csv.DictWriter(f,fieldnames=REQUIRED+("source_id","sha256"))
+                        w.writeheader()
+                        w.writerows(subset)
+            write()
+            self.assertTrue(audit(paths)["integrity_passed"])
+            rows[1][0]["source_ids"]="s0"
+            write()
+            with self.assertRaisesRegex(ValueError,"overlap"): audit(paths)
+            rows[1][0]["source_ids"]="s1"
+            rows[1][0]["sha256"]="0"*64
+            write()
+            with self.assertRaisesRegex(ValueError,"digest"): audit(paths)
+
+
+class ProvenanceIntegrationTests(unittest.TestCase):
+    def test_preflight_blocks_inference_and_lock(self):
+        import json
+        from unittest.mock import patch
+        import xception_baseline
+        import baseline_lock
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            for name in ("checkpoint","calibration","test","report"):
+                (root/name).write_text("source_id\nlegacy\n")
+            config={name:name for name in ("checkpoint","calibration","test","report")}
+            with self.assertRaisesRegex(ValueError,"Missing provenance"):
+                baseline_lock.snapshot(config,root)
+            (root/"provenance").write_text(json.dumps({}))
+            args=["xception","--model",str(root/"checkpoint"),"--provenance",str(root/"provenance"),"--calibration",str(root/"calibration"),"--test",str(root/"test"),"--confirm-face-crops","--original-checkpoint",str(root/"checkpoint"),"--parity-fixture",str(root/"checkpoint"),"--training-lineage",str(root/"checkpoint")]
+            with patch.object(sys,"argv",args), patch.object(xception_baseline,"validate"), patch.object(xception_baseline.subprocess,"check_output") as infer:
+                with self.assertRaises(SystemExit):
+                    xception_baseline.main()
+                infer.assert_not_called()
+
+
+class ExportEnforcementTests(unittest.TestCase):
+    def test_parity_gate(self):
+        from unittest.mock import patch
+        from xception_baseline import verify_export, digest
+        with tempfile.TemporaryDirectory() as d:
+            model,original,fixture=[Path(d)/n for n in ("model","original","fixture")]
+            for p in (model,original,fixture): p.write_bytes(p.name.encode())
+            config=dict(sha256=digest(model),original_checkpoint_sha256=digest(original),parity_fixture_sha256=digest(fixture),output="probability")
+            result=dict(passed=True,model_sha256=digest(model),fixture_sha256=digest(fixture))
+            with patch("xception_baseline.check_parity",return_value=result):
+                self.assertTrue(verify_export(model,original,fixture,config)["passed"])
+            with patch("xception_baseline.check_parity",return_value=dict(result,passed=False)):
+                with self.assertRaisesRegex(ValueError,"parity failed"): verify_export(model,original,fixture,config)
+            original.write_bytes(b"changed")
+            with self.assertRaisesRegex(ValueError,"Original checkpoint"): verify_export(model,original,fixture,config)
+
+
+class TrainingMembershipTests(unittest.TestCase):
+    def test_membership(self):
+        import hashlib,json
+        from training_lineage import verify
+        with tempfile.TemporaryDirectory() as d:
+            p,m=Path(d)/"membership.json",Path(d)/"test.csv"
+            config=dict(original_checkpoint_sha256="a"*64,training_dataset="DFDC",training_split="train",source_revision="fixture")
+            p.write_text(json.dumps(dict(config,source_ids=["train-a"])))
+            config["training_lineage_sha256"]=hashlib.sha256(p.read_bytes()).hexdigest()
+            m.write_text("source_ids\ntest-a\n")
+            self.assertTrue(verify(p,config,[m])["declared_membership_disjoint"])
+            m.write_text("source_ids\ntest-a;train-a\n")
+            with self.assertRaisesRegex(ValueError,"overlap"): verify(p,config,[m])
+            p.write_text("{}")
+            with self.assertRaisesRegex(ValueError,"digest"): verify(p,config,[m])
+
+
+class EvidencePackageTests(unittest.TestCase):
+    def test_package(self):
+        from evidence_package import package,digest
+        with tempfile.TemporaryDirectory() as d:
+            inputs={k:Path(d)/k for k in ("model","original_checkpoint","parity_fixture","training_lineage","provenance","calibration","test")}
+            for k,p in inputs.items(): p.write_text(k)
+            h={k:digest(p) for k,p in inputs.items()}
+            report=dict(export_parity=dict(passed=True,model_sha256=h["model"],fixture_sha256=h["parity_fixture"]),training_membership_audit=dict(declared_membership_disjoint=True,membership_sha256=h["training_lineage"]),media_provenance_integrity=dict(integrity_passed=True),checkpoint_provenance=dict(sha256=h["model"],original_checkpoint_sha256=h["original_checkpoint"]),pooled_metrics=dict(candidate=dict(auroc=.9,macro_f1=.85,score_ece=.04,specificity=.96)))
+            evidence=package(report,inputs)
+            self.assertFalse(evidence["scientific_acceptance"])
+            self.assertAlmostEqual(evidence["measured"]["fpr"],.04)
+            inputs["model"].write_text("changed")
+            with self.assertRaisesRegex(ValueError,"digest mismatch"): package(report,inputs)
+
+
+class InputConsistencyTests(unittest.TestCase):
+    def test_changed_inputs(self):
+        from evidence_package import snapshot,verify_snapshot
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            media=root/"media.bin"
+            media.write_bytes(b"original")
+            inputs={k:root/k for k in ("model","calibration","test")}
+            inputs["model"].write_bytes(b"model")
+            for k in ("calibration","test"):
+                inputs[k].write_text("path\nmedia.bin\n")
+            before=snapshot(inputs)
+            self.assertTrue(verify_snapshot(before,inputs))
+            media.write_bytes(b"changed")
+            with self.assertRaisesRegex(ValueError,"inputs changed"): verify_snapshot(before,inputs)
+            media.write_bytes(b"original")
+            inputs["model"].write_bytes(b"changed")
+            with self.assertRaisesRegex(ValueError,"inputs changed"): verify_snapshot(before,inputs)
+
+
+class EvidenceReplayTests(unittest.TestCase):
+    def test_saved_report(self):
+        import json
+        from evidence_package import package,digest,snapshot
+        from verify_evidence import verify
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            inputs={k:root/k for k in ("model","original_checkpoint","parity_fixture","training_lineage","provenance","calibration","test")}
+            for k,p in inputs.items(): p.write_text(k)
+            (root/"media").write_bytes(b"fixture")
+            for k in ("calibration","test"): inputs[k].write_text("path\nmedia\n")
+            h={k:digest(p) for k,p in inputs.items()}
+            report=dict(export_parity=dict(passed=True,model_sha256=h["model"],fixture_sha256=h["parity_fixture"]),training_membership_audit=dict(declared_membership_disjoint=True,membership_sha256=h["training_lineage"]),media_provenance_integrity=dict(integrity_passed=True),checkpoint_provenance=dict(sha256=h["model"],original_checkpoint_sha256=h["original_checkpoint"]),pooled_metrics=dict(candidate=dict(auroc=.9,macro_f1=.85,score_ece=.04,specificity=.96)),input_consistency=dict(pre_post_match=True,snapshot=snapshot(inputs)))
+            report["evidence_package"]=package(report,inputs)
+            report=json.loads(json.dumps(report))
+            self.assertTrue(verify(report,inputs)["verified"])
+            report["pooled_metrics"]["candidate"]["auroc"]=.99
+            with self.assertRaisesRegex(ValueError,"package mismatch"): verify(report,inputs)
+
+
+class BenchmarkReproductionTests(unittest.TestCase):
+    def test_rerun(self):
+        import json
+        from unittest.mock import patch
+        from reproduce_benchmark import reproduce,KEYS,SECTIONS
+        frozen={k:{} for k in SECTIONS}
+        for k in ("baseline_calibration","candidate_calibration"):
+            frozen[k]={"max_false_positive_rate":.05}
+        frozen["pooled_metrics"]={"candidate":{"auroc":.9,"n":10}}
+        inputs={k:Path(k) for k in KEYS}
+        with patch("reproduce_benchmark.verify") as verify, patch("reproduce_benchmark.subprocess.check_output",return_value=json.dumps(frozen)) as run:
+            self.assertTrue(reproduce(frozen,inputs)["reproduced"])
+            self.assertEqual(verify.call_count,2)
+            self.assertIn("--max-fpr",run.call_args.args[0])
+        fresh=json.loads(json.dumps(frozen))
+        fresh["pooled_metrics"]["candidate"]["auroc"]=.8
+        with patch("reproduce_benchmark.verify"), patch("reproduce_benchmark.subprocess.check_output",return_value=json.dumps(fresh)):
+            result=reproduce(frozen,inputs)
+            self.assertFalse(result["reproduced"])
+            self.assertIn("/pooled_metrics/candidate/auroc",result["differences"])
