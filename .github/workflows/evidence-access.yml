@@ -1,0 +1,49 @@
+name: Private evidence access preflight
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preflight:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: evidence-read
+    steps:
+      - name: Verify private registry access
+        env:
+          EVIDENCE_READ_TOKEN: ${{ secrets.EVIDENCE_READ_TOKEN }}
+        run: |
+          python - <<'PY'
+          import json, os, urllib.request
+          token = os.environ.get("EVIDENCE_READ_TOKEN")
+          if not token:
+              raise SystemExit("Missing evidence-read environment secret")
+          base = "https://api.github.com/repos/srivastavaprisha29-ops/cybertwin-evidence"
+          def get(path):
+              request = urllib.request.Request(base + path, headers={
+                  "Authorization": "Bearer " + token,
+                  "Accept": "application/vnd.github+json",
+                  "X-GitHub-Api-Version": "2022-11-28",
+              })
+              # Reject redirects rather than forwarding credentials.
+              class NoRedirect(urllib.request.HTTPRedirectHandler):
+                  def redirect_request(self, *args, **kwargs):
+                      return None
+              with urllib.request.build_opener(NoRedirect()).open(request, timeout=20) as response:
+                  return json.load(response)
+          repo = get("")
+          if repo.get("private") is not True or repo.get("full_name", "").lower() != "srivastavaprisha29-ops/cybertwin-evidence":
+              raise SystemExit("Registry identity or visibility mismatch")
+          tree = get("/git/trees/main?recursive=1")
+          if tree.get("truncated") is not False:
+              raise SystemExit("Incomplete registry inventory")
+          paths = {x["path"] for x in tree["tree"] if x["type"] == "blob"}
+          required = {"SECURITY.md", "access/authorization-template.json", "provenance/record-template.json",
+                      "manifests/split-audit-template.json", "checkpoints/model-template.json",
+                      "parity/report-template.json", "benchmarks/report-template.json",
+                      "reproduction/replay-template.json", "environment/runtime-template.json"}
+          if not required <= paths:
+              raise SystemExit("Required evidence templates missing")
+          print("Private registry access and template inventory verified; no evidence contents retrieved.")
+          PY
