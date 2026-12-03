@@ -137,6 +137,15 @@ def verify_demo(url):
         page.reload(wait_until="domcontentloaded")
         expect(assessment.get_by_role("button", name="Download action plan")).to_be_disabled()
         expect(assessment.locator("#assessment-accounts fieldset")).to_have_count(0)
+        page.get_by_role("link", name="recovery lab", exact=True).click()
+        expect(page.get_by_role("heading", name="Recovery dependency editor")).to_be_visible()
+        page.get_by_label("Alias", exact=True).fill("Test email")
+        page.get_by_label("Criticality", exact=True).select_option("essential")
+        page.get_by_label("MFA", exact=True).select_option("none")
+        page.get_by_role("button", name="Add / update account").click()
+        expect(page.locator("#results")).to_contain_text("urgent", ignore_case=True)
+        page.get_by_role("link", name="Advanced JSON lab").click()
+        expect(page.get_by_role("heading", name="Recovery risk lab")).to_be_visible()
         assert not errors, errors
         browser.close()
 
