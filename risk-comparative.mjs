@@ -26,7 +26,7 @@ export function compareRiskModels(rows,edges,{optimize=false,selectionOptions={}
  const parent=new Map(held.map(r=>[r.id,r.id])),owners=new Map();
  const root=id=>{while(parent.get(id)!==id)id=parent.get(id);return id;};
  for(const r of held)for(const key of ['subjectGroup','sourceId']){const k=JSON.stringify([key,r[key]]);if(owners.has(k))parent.set(root(r.id),root(owners.get(k)));else owners.set(k,r.id);}
- const interval=pairedBrierInterval(predictions.map(r=>({id:r.id,group:root(r.id),outcome:r.outcome,baseline:r.directLogistic,candidate:r.transitiveLogistic})));
+ const interval=pairedBrierInterval(predictions.map(r=>({id:r.id,group:root(r.id),outcome:r.outcome,baseline:r.directLogistic,candidate:r.transitiveLogistic})),{iterations:4000,seed:42,confidence:.95});
  const calibration=calibrate?Object.fromEntries([['directLogistic',dm,d],['transitiveLogistic',tm,t]].map(([name,model,data])=>{
  const fitRows=data.filter(r=>r.split==='calibration').map(r=>({id:r.id,score:model.predictLogistic(r),outcome:r.label}));
  const methods={platt:fitPlatt(fitRows),isotonic:fitIsotonic(fitRows)};
