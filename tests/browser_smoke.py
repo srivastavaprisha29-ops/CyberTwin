@@ -137,7 +137,7 @@ def verify_demo(url):
         page.reload(wait_until="domcontentloaded")
         expect(assessment.get_by_role("button", name="Download action plan")).to_be_disabled()
         expect(assessment.locator("#assessment-accounts fieldset")).to_have_count(0)
-        page.get_by_role("link", name="recovery lab", exact=True).click()
+        page.get_by_role("link", name="Open recovery workspace", exact=True).click()
         expect(page.get_by_role("heading", name="Recovery dependency editor")).to_be_visible()
         page.get_by_label("Alias", exact=True).fill("Test email")
         page.get_by_label("Criticality", exact=True).select_option("essential")
