@@ -46,6 +46,13 @@ class OnnxFixture(unittest.TestCase):
                         raw = np.full((5,16,16,3), level, dtype=np.uint8).tobytes()
                         subprocess.run(["ffmpeg","-nostdin","-v","error","-f","rawvideo","-pix_fmt","rgb24","-s","16x16","-r","5","-i","pipe:0","-c:v","ffv1",str(clip)], input=raw, check=True, timeout=30)
                         writer.writerow(["DFDC","lossless",clip.stem,("genuine","manipulated")[i],clip.name,clip.stem,clip.stem,"synthetic","generated",hashlib.sha256(clip.read_bytes()).hexdigest()])
+            inspect_cmd = [sys.executable,str(ROOT/"research/inspect_clip.py"),str(root/"test-0.avi"),"--model",str(model),"--sha256",hashlib.sha256(model.read_bytes()).hexdigest(),"--size","16","--mean","0","0","0","--std","1","1","1","--output","probability"]
+            inspected=json.loads(subprocess.check_output(inspect_cmd,text=True,timeout=60))
+            self.assertEqual(inspected["verdict"],"inconclusive")
+            self.assertAlmostEqual(inspected["modelScore"],40/255,places=5)
+            bad=inspect_cmd.copy()
+            bad[bad.index("--sha256")+1]="0"*64
+            self.assertNotEqual(subprocess.run(bad,capture_output=True,timeout=30).returncode,0)
             cmd = [sys.executable,str(ROOT/"research/benchmark_onnx.py"),"--calibration",str(manifests[0]),"--test",str(manifests[1]),"--max-fpr","0","--model",str(model),"--size","16","--mean","0","0","0","--std","1","1","1","--output","probability","--require-source-ids","--compare-aggregation"]
             result = json.loads(subprocess.check_output(cmd, text=True, timeout=180))
             self.assertTrue(result["split_audit"]["source_ids_checked"])
