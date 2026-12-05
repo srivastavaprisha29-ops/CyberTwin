@@ -116,6 +116,13 @@ def verify_demo(url):
         expect(assessment.locator("#assessment-plan li").first).to_contain_text(
             "Essential accounts relying on it: Old forum."
         )
+        assessment.get_by_label("Simulation account").select_option(label="Primary email")
+        assessment.get_by_role("button", name="Run simulation").click()
+        expect(assessment.locator("#simulation-result")).to_contain_text("Potentially affected dependent accounts: Old forum")
+        assessment.get_by_label("Scenario").select_option("mfa")
+        assessment.get_by_role("button", name="Run simulation").click()
+        expect(assessment.locator("#simulation-result")).to_contain_text("Confirmed gaps: 1 → 0")
+        expect(email.get_by_label("Multifactor authentication")).to_have_value("missing")
         forum.get_by_label("Multifactor authentication").select_option("code")
         expect(assessment.locator("#assessment-plan li").last).to_contain_text(
             "phishing-resistant sign-in"
