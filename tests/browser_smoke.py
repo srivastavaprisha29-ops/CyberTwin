@@ -13,7 +13,8 @@ def verify_demo(url):
         browser = playwright.chromium.launch(
             executable_path=os.environ.get("CYBERTWIN_CHROMIUM")
         )
-        page = browser.new_page(viewport={"width": 390, "height": 844})
+        context = browser.new_context(viewport={"width": 390, "height": 844})
+        page = context.new_page()
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.goto(url, wait_until="domcontentloaded")
