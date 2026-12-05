@@ -1,3 +1,5 @@
+import {combinedPriorities} from './twin-priorities.mjs';
+import {inspectURL,inspectMessage} from './phishing-inspection.mjs';
 import {assessExposure} from './twin-exposure.mjs';
 import {simulateLoss,simulateProtection} from './twin-simulation.mjs';
 import {encodeProfile,decodeProfile} from './twin-profile.mjs';
@@ -12,8 +14,9 @@ const status = section.querySelector('#assessment-status');
 const exportButton = section.querySelector('#assessment-export');
 const template = section.querySelector('template');
 const accounts = [];
-let evidence=[], evidenceId=1;
+let evidence=[], evidenceId=1, inspection=null;
 const today=()=>new Date().toISOString().slice(0,10);
+function renderPriorities(){renderList(section.querySelector('#twin-priorities'),combinedPriorities({schemaVersion:1,accounts},evidence,today(),inspection).map(x=>x.priority+' — '+x.source+': '+x.detail),'No current recommendations.');}
 function renderEvidence(){
  const select=section.querySelector('#exposure-account'),old=select.value;
  select.replaceChildren(...accounts.map(a=>new Option(a.label,a.id)));if(accounts.some(a=>a.id===old))select.value=old;
@@ -21,6 +24,7 @@ function renderEvidence(){
  section.querySelector('#exposure-add').disabled=!accounts.length||evidence.length>=100;
  const labels=new Map(accounts.map(a=>[a.id,a.label]));
  renderList(section.querySelector('#exposure-results'),assessExposure({schemaVersion:1,accounts},evidence,today()).map(e=>labels.get(e.accountId)+' — '+e.priority+'; '+e.kind+'; '+e.ageDays+' days old. '+e.recommendation+' '+e.limitation),'No findings recorded.');
+ renderPriorities();
 }
 let nextId = 1;
 let actions = [];
@@ -133,7 +137,7 @@ section.querySelector('#profile-restore').onclick=async()=>{
   try{
     if(!file||file.size>65536)throw new Error('Select a profile under 64 KiB.');
     const profile=decodeProfile(await file.text());
-    evidence=[];
+    evidence=[];inspection=null;section.querySelector('#twin-inspect-content').value='';section.querySelector('#twin-inspect-result').textContent='';
     accounts.splice(0,accounts.length,...profile.accounts);
     nextId=Math.max(0,...accounts.map(a=>Number(a.id)))+1;
     renderAccounts();status.textContent='Twin profile restored.';
@@ -162,5 +166,10 @@ section.querySelector('#exposure-add').onclick=()=>{
  try{assessExposure({schemaVersion:1,accounts},[...evidence,record],today());evidence.push(record);evidenceId++;renderEvidence();section.querySelector('#exposure-status').textContent='Finding recorded.';}catch{section.querySelector('#exposure-status').textContent='Invalid finding or limit reached.';}
 };
 section.querySelector('#exposure-clear').onclick=()=>{evidence=[];renderEvidence();section.querySelector('#exposure-status').textContent='Findings cleared.';};
+section.querySelector('#twin-inspect-run').onclick=()=>{
+ const result=section.querySelector('#twin-inspect-result');
+ try{inspection=(section.querySelector('#twin-inspect-kind').value==='url'?inspectURL:inspectMessage)(section.querySelector('#twin-inspect-content').value);result.textContent=JSON.stringify(inspection); }catch{inspection=null;result.textContent='Invalid input.';}renderPriorities();
+};
+section.querySelector('#twin-inspect-clear').onclick=()=>{inspection=null;section.querySelector('#twin-inspect-content').value='';section.querySelector('#twin-inspect-result').textContent='';renderPriorities();};
 renderAccounts();
 form.querySelector("button").disabled = false;
