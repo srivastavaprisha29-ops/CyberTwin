@@ -1,3 +1,4 @@
+import {assessExposure} from './twin-exposure.mjs';
 import {simulateLoss,simulateProtection} from './twin-simulation.mjs';
 import {encodeProfile,decodeProfile} from './twin-profile.mjs';
 import { buildActionPlan, describeAction, formatActionPlan } from './assessment-model.mjs?v=4';
@@ -11,6 +12,16 @@ const status = section.querySelector('#assessment-status');
 const exportButton = section.querySelector('#assessment-export');
 const template = section.querySelector('template');
 const accounts = [];
+let evidence=[], evidenceId=1;
+const today=()=>new Date().toISOString().slice(0,10);
+function renderEvidence(){
+ const select=section.querySelector('#exposure-account'),old=select.value;
+ select.replaceChildren(...accounts.map(a=>new Option(a.label,a.id)));if(accounts.some(a=>a.id===old))select.value=old;
+ evidence=evidence.filter(e=>accounts.some(a=>a.id===e.accountId));
+ section.querySelector('#exposure-add').disabled=!accounts.length||evidence.length>=100;
+ const labels=new Map(accounts.map(a=>[a.id,a.label]));
+ renderList(section.querySelector('#exposure-results'),assessExposure({schemaVersion:1,accounts},evidence,today()).map(e=>labels.get(e.accountId)+' — '+e.priority+'; '+e.kind+'; '+e.ageDays+' days old. '+e.recommendation+' '+e.limitation),'No findings recorded.');
+}
 let nextId = 1;
 let actions = [];
 
@@ -45,6 +56,7 @@ function renderPlan() {
   if(accounts.some(a=>a.id===previous))selector.value=previous;
   section.querySelector('#simulation-run').disabled=!accounts.length;
   section.querySelector('#simulation-result').textContent='';
+  renderEvidence();
   exportButton.disabled = accounts.length === 0;
   section.querySelector('#profile-export').disabled = accounts.length === 0;
 }
@@ -121,6 +133,7 @@ section.querySelector('#profile-restore').onclick=async()=>{
   try{
     if(!file||file.size>65536)throw new Error('Select a profile under 64 KiB.');
     const profile=decodeProfile(await file.text());
+    evidence=[];
     accounts.splice(0,accounts.length,...profile.accounts);
     nextId=Math.max(0,...accounts.map(a=>Number(a.id)))+1;
     renderAccounts();status.textContent='Twin profile restored.';
@@ -142,5 +155,12 @@ section.querySelector('#simulation-run').onclick=()=>{
   }catch{result.textContent='Unable to simulate this profile.';}
 };
 for(const id of ['simulation-account','simulation-kind'])section.querySelector('#'+id).onchange=()=>section.querySelector('#simulation-result').textContent='';
+section.querySelector('#exposure-date').value=today();
+section.querySelector('#exposure-add').onclick=()=>{
+ const value=id=>section.querySelector('#exposure-'+id).value;
+ const record={id:'e'+evidenceId,accountId:value('account'),kind:value('kind'),source:value('source'),observedOn:value('date'),state:value('state')};
+ try{assessExposure({schemaVersion:1,accounts},[...evidence,record],today());evidence.push(record);evidenceId++;renderEvidence();section.querySelector('#exposure-status').textContent='Finding recorded.';}catch{section.querySelector('#exposure-status').textContent='Invalid finding or limit reached.';}
+};
+section.querySelector('#exposure-clear').onclick=()=>{evidence=[];renderEvidence();section.querySelector('#exposure-status').textContent='Findings cleared.';};
 renderAccounts();
 form.querySelector("button").disabled = false;
