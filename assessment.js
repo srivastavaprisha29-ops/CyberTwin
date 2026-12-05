@@ -17,8 +17,9 @@ const template = section.querySelector('template');
 const accounts = [];
 let evidence=[], inspection=null, restoreGeneration=0;
 const remember=section.querySelector('#workspace-remember'),storageStatus=section.querySelector('#workspace-status');
-function persist(){if(!remember.checked)return;try{localStorage.setItem(STORAGE_KEY,encodeWorkspace(accounts,evidence,today()));storageStatus.textContent='Saved on this browser (unencrypted).';}catch{storageStatus.textContent='Saving failed; previous stored data may remain.';}}
-function forget(){try{localStorage.removeItem(STORAGE_KEY);storageStatus.textContent='Browser workspace storage removed.';return true;}catch{storageStatus.textContent='Could not remove browser storage. Clear site data in browser settings.';return false;}}
+let lastStored=null;
+function persist(){if(!remember.checked)return;try{if(localStorage.getItem(STORAGE_KEY)!==lastStored){remember.checked=false;storageStatus.textContent='Workspace changed in another tab. Saving stopped; reload before editing stored data.';return;}const next=encodeWorkspace(accounts,evidence,today());localStorage.setItem(STORAGE_KEY,next);lastStored=next;storageStatus.textContent='Saved on this browser (unencrypted).';}catch{storageStatus.textContent='Saving failed; previous stored data may remain.';}}
+function forget(){try{localStorage.removeItem(STORAGE_KEY);lastStored=null;storageStatus.textContent='Browser workspace storage removed.';return true;}catch{storageStatus.textContent='Could not remove browser storage. Clear site data in browser settings.';return false;}}
 function allocateEvidenceId(){let n=1;while(evidence.some(e=>e.id==='e'+n))n++;return 'e'+n;}
 const today=()=>new Date().toISOString().slice(0,10);
 function renderPriorities(){renderList(section.querySelector('#twin-priorities'),combinedPriorities({schemaVersion:1,accounts},evidence,today(),inspection).map(x=>x.priority+' — '+x.source+': '+x.detail),'No current recommendations.');}
@@ -182,7 +183,8 @@ section.querySelector('#twin-inspect-clear').onclick=()=>{inspection=null;sectio
 section.querySelector('#exposure-update').onclick=()=>{const id=section.querySelector('#exposure-edit').value;const next=evidence.map(e=>e.id===id?{...e,state:section.querySelector('#exposure-state').value}:e);assessExposure({schemaVersion:1,accounts},next,today());evidence=next;renderEvidence();};
 section.querySelector('#exposure-remove').onclick=()=>{evidence=evidence.filter(e=>e.id!==section.querySelector('#exposure-edit').value);renderEvidence();};
 remember.onchange=()=>{if(remember.checked)persist();else forget();};
+window.addEventListener('storage',event=>{if(event.key!==STORAGE_KEY&&event.key!==null)return;if(event.newValue===lastStored&&event.key!==null)return;restoreGeneration++;remember.checked=false;accounts.splice(0);evidence=[];inspection=null;form.reset();section.querySelector('#profile-import').value='';section.querySelector('#twin-inspect-content').value='';section.querySelector('#twin-inspect-result').textContent='';renderAccounts();storageStatus.textContent='Workspace changed in another tab. This tab was cleared; reload to restore current saved data.';});
 section.querySelector('#workspace-delete').onclick=()=>{if(!window.confirm('Delete all personal workspace accounts and findings from this tab and browser storage?'))return;restoreGeneration++;remember.checked=false;forget();accounts.splice(0);evidence=[];inspection=null;form.reset();section.querySelector('#profile-import').value='';section.querySelector('#twin-inspect-content').value='';section.querySelector('#twin-inspect-result').textContent='';renderAccounts();status.textContent='Personal workspace cleared from this tab.';};
-try{const saved=localStorage.getItem(STORAGE_KEY);if(saved!==null){const x=decodeWorkspace(saved,today());accounts.push(...x.profile.accounts);evidence=x.evidence;remember.checked=true;}}catch{storageStatus.textContent='Stored workspace could not be restored. Delete workspace to clear it.';}
+try{const saved=localStorage.getItem(STORAGE_KEY);if(saved!==null){lastStored=saved;const x=decodeWorkspace(saved,today());accounts.push(...x.profile.accounts);evidence=x.evidence;remember.checked=true;}}catch{storageStatus.textContent='Stored workspace could not be restored. Delete workspace to clear it.';}
 renderAccounts();
 form.querySelector("button").disabled = false;
