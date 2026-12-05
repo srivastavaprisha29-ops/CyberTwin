@@ -371,3 +371,5 @@
 .assessment-panel ol {
   padding-left: 1.5em;
 }
+
+.command-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:16px;margin-top:24px}.command-grid article{border:1px solid #39445b;border-radius:12px;padding:20px;background:#101522;display:flex;flex-direction:column;gap:12px}.command-grid h3{color:#e4e9f7;font-size:1.2rem}.command-grid p{color:#b7c0d5;line-height:1.6;flex:1}.command-grid a{color:#79e9ff;text-decoration:underline;min-height:44px;display:flex;align-items:center}.command-grid a:focus-visible{outline:2px solid #79e9ff;outline-offset:4px}
