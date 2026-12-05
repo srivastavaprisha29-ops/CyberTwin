@@ -26,7 +26,7 @@ function renderEvidence(){
  renderList(section.querySelector('#exposure-results'),assessExposure({schemaVersion:1,accounts},evidence,today()).map(e=>labels.get(e.accountId)+' — '+e.priority+'; '+e.kind+'; '+e.ageDays+' days old. '+e.recommendation+' '+e.limitation),'No findings recorded.');
  renderPriorities();
 }
-let nextId = 1;
+function allocateId(){let id=1;while(accounts.some(a=>a.id===String(id)))id++;return String(id);}
 let actions = [];
 
 function renderList(list, entries, emptyMessage) {
@@ -108,7 +108,7 @@ form.addEventListener('submit', event => {
   } else if (accounts.length >= 30) {
     status.textContent = 'This assessment supports up to 30 accounts.';
   } else {
-    accounts.push({ id: String(nextId++), label, recovery: '', importance: 'unrated', mfa: 'unknown', password: 'unknown' });
+    accounts.push({ id: allocateId(), label, recovery: '', importance: 'unrated', mfa: 'unknown', password: 'unknown' });
     form.reset();
     renderAccounts();
     status.textContent = label + ' added.';
@@ -139,7 +139,6 @@ section.querySelector('#profile-restore').onclick=async()=>{
     const profile=decodeProfile(await file.text());
     evidence=[];inspection=null;section.querySelector('#twin-inspect-content').value='';section.querySelector('#twin-inspect-result').textContent='';
     accounts.splice(0,accounts.length,...profile.accounts);
-    nextId=Math.max(0,...accounts.map(a=>Number(a.id)))+1;
     renderAccounts();status.textContent='Twin profile restored.';
   }catch{status.textContent='Profile could not be restored. Existing accounts retained for invalid input.';}
   input.value='';
