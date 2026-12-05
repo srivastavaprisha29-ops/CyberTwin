@@ -28,6 +28,7 @@ jobs:
           mkdir -p _site
           cp land.html _site/index.html
           cp styles.css demo.js risk-model.mjs media-lab.js assessment.js assessment-model.mjs _site/
+          cp risk-editor.html risk-dashboard.html recovery-graph.mjs context-risk.mjs _site/
       - name: Install browser test dependencies
         run: |
           python3 -m venv .venv
