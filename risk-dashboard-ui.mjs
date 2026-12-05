@@ -4,7 +4,10 @@ const get=id=>document.getElementById(id);
 function assess(){
  const results=get('results');results.replaceChildren();
  try{
- const accounts=JSON.parse(get('accounts').value),edges=JSON.parse(get('edges').value);
+ const rawAccounts=get('accounts').value,rawEdges=get('edges').value;
+ if(rawAccounts.length>65536||rawEdges.length>262144)throw new Error('JSON text exceeds size limit.');
+ const accounts=JSON.parse(rawAccounts),edges=JSON.parse(rawEdges);
+ if(Array.isArray(accounts)&&accounts.some(a=>typeof a?.id!=='string'||a.id.length>60))throw new Error('Use account aliases of at most 60 characters.');
  if(!Array.isArray(accounts)||!Array.isArray(edges)||accounts.length>200||edges.length>2000)throw new Error('Use at most 200 accounts and 2000 links.');
  const rows=assessRecoveryGraph(accounts,edges);
  for(const r of rows){
