@@ -334,6 +334,12 @@
         <h3>Prioritized action plan</h3>
         <p>Confirmed gaps come first, followed by unknown protections and optional sign-in upgrades. Mark accounts you rely on for work, money, or vital services as essential. Within each group, the plan counts essential accounts affected first, then reachable recovery dependencies.</p>
         <ol id="assessment-plan"></ol>
+        <h3>Defensive what-if simulator</h3>
+        <p>Explore potential recovery disruption or a protective change without modifying your twin. No actual account access is attempted.</p>
+        <label>Simulation account <select id="simulation-account"></select></label>
+        <label>Scenario <select id="simulation-kind"><option value="loss">Recovery account unavailable</option><option value="mfa">Enable phishing-resistant sign-in</option><option value="password">Use a unique password</option></select></label>
+        <button id="simulation-run" type="button" disabled>Run simulation</button>
+        <p id="simulation-result" role="status"></p>
         <p><a href="https://pages.nist.gov/800-63-4/sp800-63b/authenticators/#phishing-resistance">NIST guidance on phishing resistance</a></p>
         <p><a href="https://www.ndss-symposium.org/ndss2014/ndss-2014-programme/tangled-web-password-reuse/">Research on password reuse across accounts</a></p>
         <p><button id="profile-export" type="button" disabled>Save twin profile</button></p>
