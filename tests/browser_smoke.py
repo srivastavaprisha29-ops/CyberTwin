@@ -13,7 +13,8 @@ def verify_demo(url):
         browser = playwright.chromium.launch(
             executable_path=os.environ.get("CYBERTWIN_CHROMIUM")
         )
-        page = browser.new_page(viewport={"width": 390, "height": 844})
+        context = browser.new_context(viewport={"width": 390, "height": 844})
+        page = context.new_page()
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.goto(url, wait_until="domcontentloaded")
@@ -158,6 +159,27 @@ def verify_demo(url):
         assessment.locator("#exposure-account").select_option(label="Restored email")
         assessment.locator("#exposure-add").click()
         expect(assessment.locator("#twin-priorities")).to_contain_text("reported exposure")
+        key = "cybertwin.workspace.v1"
+        assert page.evaluate("(key)=>localStorage.getItem(key)", key) is None
+        assessment.locator("#workspace-remember").check()
+        assert "Restored email" in page.evaluate("(key)=>localStorage.getItem(key)", key)
+        assert "example.test" not in page.evaluate("(key)=>localStorage.getItem(key)", key)
+        page.reload(wait_until="domcontentloaded")
+        expect(assessment.get_by_role("group", name="Restored email")).to_be_visible()
+        expect(assessment.locator("#twin-priorities")).to_contain_text("reported exposure")
+        assessment.locator("#exposure-state").select_option("resolved")
+        assessment.locator("#exposure-update").click()
+        expect(assessment.locator("#twin-priorities")).not_to_contain_text("reported exposure")
+        other = page.context.new_page()
+        other.goto(url, wait_until="domcontentloaded")
+        expect(other.locator("#assessment-accounts fieldset")).to_have_count(2)
+        page.once("dialog", lambda dialog: dialog.accept())
+        assessment.locator("#workspace-delete").click()
+        expect(other.locator("#assessment-accounts fieldset")).to_have_count(0)
+        assert page.evaluate("(key)=>localStorage.getItem(key)", key) is None
+        other.close()
+        page.reload(wait_until="domcontentloaded")
+        expect(assessment.locator("#assessment-accounts fieldset")).to_have_count(0)
         page.get_by_role("link", name="Open content inspector", exact=True).click()
         expect(page.get_by_role("heading", name="Suspicious content inspection")).to_be_visible()
         page.locator("#content").fill("http://example.test")

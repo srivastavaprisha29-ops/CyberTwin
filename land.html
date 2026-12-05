@@ -3,9 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>CyberTwin — Your Digital Identity, Mapped</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
@@ -288,7 +288,8 @@
   <div class="wrap">
     <h2>My CyberTwin</h2>
     <p>Map the accounts you use for recovery and decide what to protect first. Use labels such as Primary email or Old forum. Keep passwords and real email addresses out of the assessment.</p>
-    <p>Your entries stay in this tab. Download your profile to restore it later. Profile files contain your account aliases and security settings; keep them private.</p>
+    <p>By default your entries stay in this tab. Optional browser storage is unencrypted and accessible to scripts on this origin. Avoid shared devices. Downloaded files must be deleted separately.</p>
+    <div class="workspace-controls"><label><input id="workspace-remember" type="checkbox"> Remember accounts and evidence on this browser</label><button id="workspace-delete" type="button">Delete personal workspace</button><p id="workspace-status" role="status"></p></div>
     <div class="demo-layout">
       <div class="demo-panel assessment-panel">
         <h3>Add accounts</h3>
@@ -342,13 +343,13 @@
         <h3>Prioritized action plan</h3>
         <p>Confirmed gaps come first, followed by unknown protections and optional sign-in upgrades. Mark accounts you rely on for work, money, or vital services as essential. Within each group, the plan counts essential accounts affected first, then reachable recovery dependencies.</p>
         <ol id="assessment-plan"></ol>
-        <h3>Suspicious message or URL</h3><label>Inspection type <select id="twin-inspect-kind"><option value="url">URL</option><option value="message">Message</option></select></label><label>Content (no credentials)<textarea id="twin-inspect-content" maxlength="20000" rows="3"></textarea></label><button id="twin-inspect-run" type="button">Inspect locally</button><button id="twin-inspect-clear" type="button">Clear inspection</button><p id="twin-inspect-result" role="status"></p><p><a href="phishing-lab.html">Open detailed inspector</a></p><h3>Combined security priorities</h3><ul id="twin-priorities"></ul><h3>Exposure evidence</h3><p>Record only findings about accounts you own or are authorized to manage. Do not enter actual credentials. Findings stay in this tab and are not included in saved profiles.</p>
+        <h3>Suspicious message or URL</h3><label>Inspection type <select id="twin-inspect-kind"><option value="url">URL</option><option value="message">Message</option></select></label><label>Content (no credentials)<textarea id="twin-inspect-content" maxlength="20000" rows="3"></textarea></label><button id="twin-inspect-run" type="button">Inspect locally</button><button id="twin-inspect-clear" type="button">Clear inspection</button><p id="twin-inspect-result" role="status"></p><p><a href="phishing-lab.html">Open detailed inspector</a></p><h3>Combined security priorities</h3><ul id="twin-priorities"></ul><h3>Exposure evidence</h3><p>Record only findings about accounts you own or are authorized to manage. Do not enter actual credentials. Findings stay in this tab unless browser storage is enabled. Profile downloads contain accounts only.</p>
 <label>Evidence account <select id="exposure-account"></select></label>
 <label>Evidence type <select id="exposure-kind"><option value="credential">Credential exposure</option><option value="session">Suspicious session</option><option value="contact">Contact exposure</option></select></label>
 <label>Observed date <input id="exposure-date" type="date"></label>
 <label>Evidence source <select id="exposure-source"><option value="self-reported">Self reported</option><option value="authorized-provider">Authorized provider (user reported)</option></select></label>
 <label>Evidence status <select id="exposure-state"><option value="open">Open</option><option value="uncertain">Uncertain</option><option value="resolved">Resolved</option></select></label>
-<button id="exposure-add" type="button" disabled>Add finding</button><button id="exposure-clear" type="button">Clear findings</button><p id="exposure-status" role="status"></p><ul id="exposure-results"></ul>
+<button id="exposure-add" type="button" disabled>Add finding</button><button id="exposure-clear" type="button">Clear findings</button><p id="exposure-status" role="status"></p><ul id="exposure-results"></ul><label>Finding to update <select id="exposure-edit"></select></label><button id="exposure-update" type="button" disabled>Update finding status</button><button id="exposure-remove" type="button" disabled>Remove selected finding</button>
 <h3>Defensive what-if simulator</h3>
         <p>Explore potential recovery disruption or a protective change without modifying your twin. No actual account access is attempted.</p>
         <label>Simulation account <select id="simulation-account"></select></label>

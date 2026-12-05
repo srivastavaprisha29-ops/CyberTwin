@@ -1,3 +1,4 @@
+import {STORAGE_KEY,decodeWorkspace,encodeWorkspace} from './twin-workspace.mjs';
 import {combinedPriorities} from './twin-priorities.mjs';
 import {inspectURL,inspectMessage} from './phishing-inspection.mjs';
 import {assessExposure} from './twin-exposure.mjs';
@@ -14,7 +15,12 @@ const status = section.querySelector('#assessment-status');
 const exportButton = section.querySelector('#assessment-export');
 const template = section.querySelector('template');
 const accounts = [];
-let evidence=[], evidenceId=1, inspection=null;
+let evidence=[], inspection=null, restoreGeneration=0;
+const remember=section.querySelector('#workspace-remember'),storageStatus=section.querySelector('#workspace-status');
+let lastStored=null;
+function persist(){if(!remember.checked)return;try{if(localStorage.getItem(STORAGE_KEY)!==lastStored){remember.checked=false;storageStatus.textContent='Workspace changed in another tab. Saving stopped; reload before editing stored data.';return;}const next=encodeWorkspace(accounts,evidence,today());localStorage.setItem(STORAGE_KEY,next);lastStored=next;storageStatus.textContent='Saved on this browser (unencrypted).';}catch{storageStatus.textContent='Saving failed; previous stored data may remain.';}}
+function forget(){try{localStorage.removeItem(STORAGE_KEY);lastStored=null;storageStatus.textContent='Browser workspace storage removed.';return true;}catch{storageStatus.textContent='Could not remove browser storage. Clear site data in browser settings.';return false;}}
+function allocateEvidenceId(){let n=1;while(evidence.some(e=>e.id==='e'+n))n++;return 'e'+n;}
 const today=()=>new Date().toISOString().slice(0,10);
 function renderPriorities(){renderList(section.querySelector('#twin-priorities'),combinedPriorities({schemaVersion:1,accounts},evidence,today(),inspection).map(x=>x.priority+' — '+x.source+': '+x.detail),'No current recommendations.');}
 function renderEvidence(){
@@ -24,7 +30,10 @@ function renderEvidence(){
  section.querySelector('#exposure-add').disabled=!accounts.length||evidence.length>=100;
  const labels=new Map(accounts.map(a=>[a.id,a.label]));
  renderList(section.querySelector('#exposure-results'),assessExposure({schemaVersion:1,accounts},evidence,today()).map(e=>labels.get(e.accountId)+' — '+e.priority+'; '+e.kind+'; '+e.ageDays+' days old. '+e.recommendation+' '+e.limitation),'No findings recorded.');
- renderPriorities();
+ const edit=section.querySelector('#exposure-edit'),previous=edit.value;
+ edit.replaceChildren(...evidence.map(e=>new Option(labels.get(e.accountId)+' — '+e.kind+' — '+e.observedOn,e.id)));if(evidence.some(e=>e.id===previous))edit.value=previous;
+ for(const id of ['exposure-update','exposure-remove'])section.querySelector('#'+id).disabled=!evidence.length;
+ renderPriorities();persist();
 }
 function allocateId(){let id=1;while(accounts.some(a=>a.id===String(id)))id++;return String(id);}
 let actions = [];
@@ -133,15 +142,16 @@ section.querySelector('#profile-export').onclick=()=>{
   const a=document.createElement('a');a.href=url;a.download='cybertwin-profile.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
 section.querySelector('#profile-restore').onclick=async()=>{
-  const input=section.querySelector('#profile-import'),file=input.files[0];
+  const input=section.querySelector('#profile-import'),file=input.files[0],token=++restoreGeneration;
   try{
     if(!file||file.size>65536)throw new Error('Select a profile under 64 KiB.');
     const profile=decodeProfile(await file.text());
+    if(token!==restoreGeneration)return;
     evidence=[];inspection=null;section.querySelector('#twin-inspect-content').value='';section.querySelector('#twin-inspect-result').textContent='';
     accounts.splice(0,accounts.length,...profile.accounts);
     renderAccounts();status.textContent='Twin profile restored.';
   }catch{status.textContent='Profile could not be restored. Existing accounts retained for invalid input.';}
-  input.value='';
+  if(token===restoreGeneration)input.value='';
 };
 section.querySelector('#simulation-run').onclick=()=>{
   const result=section.querySelector('#simulation-result'),id=section.querySelector('#simulation-account').value,kind=section.querySelector('#simulation-kind').value;
@@ -161,8 +171,8 @@ for(const id of ['simulation-account','simulation-kind'])section.querySelector('
 section.querySelector('#exposure-date').value=today();
 section.querySelector('#exposure-add').onclick=()=>{
  const value=id=>section.querySelector('#exposure-'+id).value;
- const record={id:'e'+evidenceId,accountId:value('account'),kind:value('kind'),source:value('source'),observedOn:value('date'),state:value('state')};
- try{assessExposure({schemaVersion:1,accounts},[...evidence,record],today());evidence.push(record);evidenceId++;renderEvidence();section.querySelector('#exposure-status').textContent='Finding recorded.';}catch{section.querySelector('#exposure-status').textContent='Invalid finding or limit reached.';}
+ const record={id:allocateEvidenceId(),accountId:value('account'),kind:value('kind'),source:value('source'),observedOn:value('date'),state:value('state')};
+ try{assessExposure({schemaVersion:1,accounts},[...evidence,record],today());evidence.push(record);renderEvidence();section.querySelector('#exposure-status').textContent='Finding recorded.';}catch{section.querySelector('#exposure-status').textContent='Invalid finding or limit reached.';}
 };
 section.querySelector('#exposure-clear').onclick=()=>{evidence=[];renderEvidence();section.querySelector('#exposure-status').textContent='Findings cleared.';};
 section.querySelector('#twin-inspect-run').onclick=()=>{
@@ -170,5 +180,11 @@ section.querySelector('#twin-inspect-run').onclick=()=>{
  try{inspection=(section.querySelector('#twin-inspect-kind').value==='url'?inspectURL:inspectMessage)(section.querySelector('#twin-inspect-content').value);result.textContent=JSON.stringify(inspection); }catch{inspection=null;result.textContent='Invalid input.';}renderPriorities();
 };
 section.querySelector('#twin-inspect-clear').onclick=()=>{inspection=null;section.querySelector('#twin-inspect-content').value='';section.querySelector('#twin-inspect-result').textContent='';renderPriorities();};
+section.querySelector('#exposure-update').onclick=()=>{const id=section.querySelector('#exposure-edit').value;const next=evidence.map(e=>e.id===id?{...e,state:section.querySelector('#exposure-state').value}:e);assessExposure({schemaVersion:1,accounts},next,today());evidence=next;renderEvidence();};
+section.querySelector('#exposure-remove').onclick=()=>{evidence=evidence.filter(e=>e.id!==section.querySelector('#exposure-edit').value);renderEvidence();};
+remember.onchange=()=>{if(remember.checked)persist();else forget();};
+window.addEventListener('storage',event=>{if(event.key!==STORAGE_KEY&&event.key!==null)return;if(event.newValue===lastStored&&event.key!==null)return;restoreGeneration++;remember.checked=false;accounts.splice(0);evidence=[];inspection=null;form.reset();section.querySelector('#profile-import').value='';section.querySelector('#twin-inspect-content').value='';section.querySelector('#twin-inspect-result').textContent='';renderAccounts();storageStatus.textContent='Workspace changed in another tab. This tab was cleared; reload to restore current saved data.';});
+section.querySelector('#workspace-delete').onclick=()=>{if(!window.confirm('Delete all personal workspace accounts and findings from this tab and browser storage?'))return;restoreGeneration++;remember.checked=false;forget();accounts.splice(0);evidence=[];inspection=null;form.reset();section.querySelector('#profile-import').value='';section.querySelector('#twin-inspect-content').value='';section.querySelector('#twin-inspect-result').textContent='';renderAccounts();status.textContent='Personal workspace cleared from this tab.';};
+try{const saved=localStorage.getItem(STORAGE_KEY);if(saved!==null){lastStored=saved;const x=decodeWorkspace(saved,today());accounts.push(...x.profile.accounts);evidence=x.evidence;remember.checked=true;}}catch{storageStatus.textContent='Stored workspace could not be restored. Delete workspace to clear it.';}
 renderAccounts();
 form.querySelector("button").disabled = false;

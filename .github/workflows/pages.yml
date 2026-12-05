@@ -27,8 +27,9 @@ jobs:
         run: |
           mkdir -p _site
           cp land.html _site/index.html
-          cp styles.css demo.js risk-model.mjs media-lab.js assessment.js assessment-model.mjs twin-profile.mjs twin-simulation.mjs twin-exposure.mjs phishing-inspection.mjs phishing-lab.html twin-priorities.mjs media-report.html media-report.mjs _site/
+          cp styles.css demo.js risk-model.mjs media-lab.js assessment.js assessment-model.mjs twin-profile.mjs twin-simulation.mjs twin-exposure.mjs phishing-inspection.mjs phishing-lab.html twin-priorities.mjs media-report.html media-report.mjs twin-workspace.mjs _site/
           cp risk-editor.html risk-dashboard.html recovery-graph.mjs context-risk.mjs _site/
+          cp phishing-lab-ui.mjs media-report-ui.mjs risk-editor-ui.mjs risk-dashboard-ui.mjs _site/
       - name: Install browser test dependencies
         run: |
           python3 -m venv .venv
