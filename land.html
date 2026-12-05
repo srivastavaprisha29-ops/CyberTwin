@@ -280,7 +280,7 @@
   <div class="wrap">
     <h2>My CyberTwin</h2>
     <p>Map the accounts you use for recovery and decide what to protect first. Use labels such as Primary email or Old forum. Keep passwords and real email addresses out of the assessment.</p>
-    <p>Your entries stay in this tab. Download your plan before leaving or reloading.</p>
+    <p>Your entries stay in this tab. Download your profile to restore it later. Profile files contain your account aliases and security settings; keep them private.</p>
     <div class="demo-layout">
       <div class="demo-panel assessment-panel">
         <h3>Add accounts</h3>
@@ -332,10 +332,13 @@
         <h3>Review recovery connections</h3>
         <ul id="assessment-links"></ul>
         <h3>Prioritized action plan</h3>
-        <p>Confirmed gaps come first, followed by unknown protections and optional sign-in upgrades. Mark accounts you rely on for work, money, or vital services as essential. Within each group, the plan counts essential accounts affected first, then direct recovery links.</p>
+        <p>Confirmed gaps come first, followed by unknown protections and optional sign-in upgrades. Mark accounts you rely on for work, money, or vital services as essential. Within each group, the plan counts essential accounts affected first, then reachable recovery dependencies.</p>
         <ol id="assessment-plan"></ol>
         <p><a href="https://pages.nist.gov/800-63-4/sp800-63b/authenticators/#phishing-resistance">NIST guidance on phishing resistance</a></p>
         <p><a href="https://www.ndss-symposium.org/ndss2014/ndss-2014-programme/tangled-web-password-reuse/">Research on password reuse across accounts</a></p>
+        <p><button id="profile-export" type="button" disabled>Save twin profile</button></p>
+        <label>Restore twin profile <input id="profile-import" type="file" accept=".json,application/json"></label>
+        <button id="profile-restore" type="button">Replace current twin with selected profile</button>
         <button id="assessment-export" type="button" disabled>Download action plan</button>
       </div>
     </div>

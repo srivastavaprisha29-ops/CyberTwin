@@ -1,3 +1,4 @@
+import {encodeProfile,decodeProfile} from './twin-profile.mjs';
 import { buildActionPlan, describeAction, formatActionPlan } from './assessment-model.mjs?v=4';
 
 const section = document.querySelector('#my-cybertwin');
@@ -25,12 +26,21 @@ function renderPlan() {
   const connections = accounts.filter(account => labels.has(account.recovery)).map(account =>
     account.label + ' uses ' + labels.get(account.recovery) + ' for recovery.'
   );
+  const byId = new Map(accounts.map(a=>[a.id,a]));
+  for(const a of accounts){
+    const seen=new Set([a.id]);let current=a.recovery;
+    while(current && byId.has(current)){
+      if(seen.has(current)){if(current===a.id)connections.push('Recovery cycle involving '+a.label+'. Review independent recovery options.');break;}
+      seen.add(current);current=byId.get(current).recovery;
+    }
+  }
   renderList(links, connections, 'Choose a recovery account to add a connection.');
   actions = buildActionPlan(accounts);
   renderList(plan, actions.map(describeAction), accounts.length
     ? 'All listed protections are marked enabled.'
     : 'Add an account to see your action plan.');
   exportButton.disabled = accounts.length === 0;
+  section.querySelector('#profile-export').disabled = accounts.length === 0;
 }
 
 function renderAccounts() {
@@ -69,7 +79,7 @@ form.addEventListener('submit', event => {
   event.preventDefault();
   const input = form.elements.label;
   const label = input.value.trim();
-  if (!label || label.includes('@')) {
+  if (!label || /[@\x00-\x1f\x7f]/.test(label) || label.length > 50) {
     status.textContent = 'Use a short label such as Primary email.';
   } else if (accounts.some(account => account.label.toLowerCase() === label.toLowerCase())) {
     status.textContent = 'Choose a different label for this account.';
@@ -96,5 +106,20 @@ exportButton.addEventListener('click', () => {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
 
+section.querySelector('#profile-export').onclick=()=>{
+  const url=URL.createObjectURL(new Blob([encodeProfile(accounts)],{type:'application/json'}));
+  const a=document.createElement('a');a.href=url;a.download='cybertwin-profile.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+section.querySelector('#profile-restore').onclick=async()=>{
+  const input=section.querySelector('#profile-import'),file=input.files[0];
+  try{
+    if(!file||file.size>65536)throw new Error('Select a profile under 64 KiB.');
+    const profile=decodeProfile(await file.text());
+    accounts.splice(0,accounts.length,...profile.accounts);
+    nextId=Math.max(0,...accounts.map(a=>Number(a.id)))+1;
+    renderAccounts();status.textContent='Twin profile restored.';
+  }catch{status.textContent='Profile could not be restored. Existing accounts retained for invalid input.';}
+  input.value='';
+};
 renderAccounts();
 form.querySelector("button").disabled = false;
