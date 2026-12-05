@@ -1,3 +1,4 @@
+import {simulateLoss,simulateProtection} from './twin-simulation.mjs';
 import {encodeProfile,decodeProfile} from './twin-profile.mjs';
 import { buildActionPlan, describeAction, formatActionPlan } from './assessment-model.mjs?v=4';
 
@@ -39,6 +40,11 @@ function renderPlan() {
   renderList(plan, actions.map(describeAction), accounts.length
     ? 'All listed protections are marked enabled.'
     : 'Add an account to see your action plan.');
+  const selector=section.querySelector('#simulation-account'),previous=selector.value;
+  selector.replaceChildren(...accounts.map(a=>new Option(a.label,a.id)));
+  if(accounts.some(a=>a.id===previous))selector.value=previous;
+  section.querySelector('#simulation-run').disabled=!accounts.length;
+  section.querySelector('#simulation-result').textContent='';
   exportButton.disabled = accounts.length === 0;
   section.querySelector('#profile-export').disabled = accounts.length === 0;
 }
@@ -121,5 +127,20 @@ section.querySelector('#profile-restore').onclick=async()=>{
   }catch{status.textContent='Profile could not be restored. Existing accounts retained for invalid input.';}
   input.value='';
 };
+section.querySelector('#simulation-run').onclick=()=>{
+  const result=section.querySelector('#simulation-result'),id=section.querySelector('#simulation-account').value,kind=section.querySelector('#simulation-kind').value;
+  try{
+    const profile={schemaVersion:1,accounts};
+    if(kind==='loss'){
+      const x=simulateLoss(profile,id),labels=new Map(accounts.map(a=>[a.id,a.label]));
+      const names=ids=>ids.map(i=>labels.get(i)).join(', ')||'None';
+      result.textContent='Potentially affected dependent accounts: '+names(x.dependentIds)+'. Essential accounts including selected account: '+names(x.essentialIds)+'. Unrated accounts: '+names(x.unratedIds)+'. '+x.assumption;
+    }else{
+      const x=simulateProtection(profile,id,kind);
+      result.textContent='Confirmed gaps: '+x.before.confirmedGaps+' → '+x.after.confirmedGaps+'. Unknown protections: '+x.before.unknowns+' → '+x.after.unknowns+'. Optional upgrades: '+x.before.optionalUpgrades+' → '+x.after.optionalUpgrades+'. '+x.assumption;
+    }
+  }catch{result.textContent='Unable to simulate this profile.';}
+};
+for(const id of ['simulation-account','simulation-kind'])section.querySelector('#'+id).onchange=()=>section.querySelector('#simulation-result').textContent='';
 renderAccounts();
 form.querySelector("button").disabled = false;
