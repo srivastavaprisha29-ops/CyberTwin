@@ -1,3 +1,5 @@
+import { assessRecoveryGraph } from './recovery-graph.mjs';
+
 const protectionAdvice = {
   mfa: {
     missing: 'Enable multifactor authentication where available.',
@@ -11,8 +13,6 @@ const protectionAdvice = {
 };
 
 export function buildActionPlan(accounts) {
-  const dependentCounts = new Map();
-  const essentialByRecovery = new Map();
   const reuseGroups = new Map();
   for (const account of accounts) {
     if (account.password?.startsWith('reuse-')) {
@@ -21,27 +21,26 @@ export function buildActionPlan(accounts) {
       reuseGroups.set(account.password, group);
     }
   }
-  for (const { recovery, importance, label } of accounts) {
-    if (!recovery) continue;
-    dependentCounts.set(recovery, (dependentCounts.get(recovery) ?? 0) + 1);
-    if (importance === 'essential') {
-      const essential = essentialByRecovery.get(recovery) ?? [];
-      essential.push(label);
-      essentialByRecovery.set(recovery, essential);
-    }
-  }
-
+  const labels = new Map(accounts.map(a => [a.id, a.label]));
+  const nodes = accounts.map(a => ({
+    id: a.id, criticality: a.importance === 'essential' ? 'essential' : 'ordinary',
+    mfa: ({missing:'none',unknown:'unknown',code:'sms',enabled:'unknown'})[a.mfa] ?? 'unknown',
+    password: a.password?.startsWith('reuse-') || a.password === 'missing' ? 'reused' : a.password === 'enabled' ? 'unique' : 'unknown'
+  }));
+  const edges = accounts.filter(a => labels.has(a.recovery) && a.recovery !== a.id).map(a => ({from:a.recovery,to:a.id}));
+  const graph = new Map(assessRecoveryGraph(nodes, edges).map(a => [a.id,a]));
   const actions = [];
   for (const account of accounts) {
-    const dependents = dependentCounts.get(account.id) ?? 0;
-    const essentialDependents = essentialByRecovery.get(account.id) ?? [];
+    const result = graph.get(account.id);
+    const dependents = result.reachableAccounts;
+    const essentialDependents = result.essentialAccountIds.map(id => labels.get(id));
     const essential = account.importance === 'essential';
     const essentialImpact = Number(essential) + essentialDependents.length;
     for (const [protection, advice] of Object.entries(protectionAdvice)) {
       const reuseGroup = protection === 'password' ? reuseGroups.get(account.password) : undefined;
       const state = reuseGroup ? 'missing' : account[protection];
       if (advice[state]) {
-        actions.push({ label: account.label, advice: advice[state], state, dependents, essential, essentialDependents, essentialImpact,
+        actions.push({ label: account.label, advice: advice[state], state, dependents, essential, essentialDependents, essentialImpact, inRecoveryCycle: result.inRecoveryCycle,
           reusePartners: reuseGroup?.filter(member => member.id !== account.id).map(member => member.label) ?? []
         });
       }
