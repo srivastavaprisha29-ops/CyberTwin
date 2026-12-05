@@ -56,7 +56,7 @@
     <h1 class="glitch" data-text="CYBERTWIN">CYBERTWIN</h1>
     <p class="tagline">Your digital identity has a life of its own, scattered across accounts, aliases and exposed credentials. CyberTwin maps it into one living security model — so you can see it, understand it, and protect it.</p>
     <div class="hero-cta">
-      <a class="btn btn-primary" href="#demo">Try the interactive demo</a>
+      <a class="btn btn-primary" href="#command-center">Open security command center</a><a class="btn btn-ghost" href="#demo">Try the interactive demo</a>
       <a class="btn btn-ghost" href="#my-cybertwin">Build my action plan</a>
       <a class="btn btn-ghost" href="risk-editor.html">Open recovery workspace</a>
       <a class="btn btn-ghost" href="#media-lab">Try media verification</a>
@@ -65,6 +65,14 @@
   </div>
 </div>
 
+<section id="command-center" aria-labelledby="command-title"><div class="wrap"><div class="section-tag">// SECURITY WORKSPACE</div><h2 id="command-title" class="section-head">Your security command center</h2><p class="section-sub">Choose a local tool. No account or server is required. Separate labs do not share your personal profile.</p><div class="command-grid">
+<article><h3>Personal digital twin</h3><p>Map accounts, recovery dependencies, exposure evidence and combined priorities.</p><a href="#my-cybertwin">Open personal workspace</a></article>
+<article><h3>Recovery graph lab</h3><p>Explore a separate advanced dependency graph.</p><a href="risk-editor.html">Open graph lab</a></article>
+<article><h3>Suspicious content</h3><p>Inspect URLs and messages without visiting destinations. Heuristic warnings only.</p><a href="phishing-lab.html">Open content inspector</a></article>
+<article><h3>Media verification</h3><p>Compare file hashes and examine JPEG distortion.</p><a href="#media-lab">Open media verification</a></article>
+<article><h3>Experimental inference reports</h3><p>View local Python inference output. No validated detector or browser inference.</p><a href="media-report.html">Open inference reports</a></article>
+<article><h3>Illustrative demo</h3><p>Explore fictional data and example scores, not personal risk probabilities.</p><a href="#demo">Open example demo</a></article>
+</div></div></section>
 <section id="problem">
   <div class="wrap">
     <div class="section-tag">// THE PROBLEM</div>
@@ -72,12 +80,12 @@
     <p class="section-sub">A single person's identity is spread across dozens of emails, usernames, profiles and forgotten accounts. Individually, each fragment seems trivial — correlated, they can expose far more than any one of them intended to.</p>
 
     <div class="problem-grid">
-      <div class="fragment-list">
+      <div class="fragment-list" aria-label="Fictional exposure examples">
         <div class="fragment-row"><span><b>Reused username</b> across 6 platforms</span><span class="risk-tag rt-mid">correlated</span></div>
         <div class="fragment-row"><span><b>dev@</b> address found in breach corpus</span><span class="risk-tag rt-high">exposed</span></div>
         <div class="fragment-row"><span>Personal site links to <b>3 dormant accounts</b></span><span class="risk-tag rt-mid">forgotten</span></div>
         <div class="fragment-row"><span>Public profile reveals <b>employer + location</b></span><span class="risk-tag rt-high">high value</span></div>
-        <div class="fragment-row"><span>Primary inbox <b>not</b> found in known leaks</span><span class="risk-tag rt-low">clean</span></div>
+        <div class="fragment-row"><span>Example primary inbox: no reported exposure</span><span class="risk-tag rt-low">unverified</span></div>
       </div>
 
       <div class="node-field">
@@ -103,7 +111,7 @@
   <div class="wrap">
     <div class="section-tag">// IDENTITY GRAPH</div>
     <h2 class="section-head">Relationships become visible instead of isolated.</h2>
-    <p class="section-sub">CyberTwin resolves discovered entities — emails, usernames, domains, accounts — into a single connected graph, revealing how one exposed fragment leads to the next.</p>
+    <p class="section-sub">This illustrative graph shows the concept. The personal workspace models account recovery links entered by the user.</p>
 
     <div class="graph-panel">
       <div class="panel-topbar">
@@ -153,7 +161,7 @@
       <div class="feat-card">
         <svg class="feat-icon" viewBox="0 0 34 34"><circle cx="17" cy="17" r="15" fill="none" stroke="#00d9ff" stroke-width="1.4"/><circle cx="17" cy="17" r="4" fill="#00d9ff"/></svg>
         <div class="feat-title">Footprint discovery</div>
-        <div class="feat-body">Finds and organizes the publicly accessible fragments of an identity — usernames, emails, profiles, and exposed metadata — into one structured view.</div>
+        <div class="feat-body">Planned: authorized discovery of public identity fragments. Current workspace uses user-entered account labels.</div>
       </div>
       <div class="feat-card">
         <svg class="feat-icon" viewBox="0 0 34 34"><circle cx="8" cy="8" r="3" fill="#a855f7"/><circle cx="26" cy="8" r="3" fill="#a855f7"/><circle cx="17" cy="27" r="3" fill="#a855f7"/><line x1="8" y1="8" x2="17" y2="27" stroke="#a855f7" stroke-width="1"/><line x1="26" y1="8" x2="17" y2="27" stroke="#a855f7" stroke-width="1"/><line x1="8" y1="8" x2="26" y2="8" stroke="#a855f7" stroke-width="1"/></svg>
@@ -163,7 +171,7 @@
       <div class="feat-card">
         <svg class="feat-icon" viewBox="0 0 34 34"><path d="M17 4 L30 11 V22 C30 27 24 30 17 31 C10 30 4 27 4 22 V11 Z" fill="none" stroke="#ff2e9a" stroke-width="1.4"/><line x1="17" y1="13" x2="17" y2="20" stroke="#ff2e9a" stroke-width="1.6"/><circle cx="17" cy="24" r="1.3" fill="#ff2e9a"/></svg>
         <div class="feat-title">Exposure detection</div>
-        <div class="feat-body">Surfaces leaked credentials, forgotten accounts, suspicious reuse, and other exposure signals tied to the identity graph.</div>
+        <div class="feat-body">Records user-reported exposure evidence and evaluates recovery dependencies. Live breach discovery is not available.</div>
       </div>
       <div class="feat-card">
         <svg class="feat-icon" viewBox="0 0 34 34"><path d="M4 28 A13 13 0 0 1 30 28" fill="none" stroke="#00d9ff" stroke-width="1.4"/><line x1="17" y1="28" x2="24" y2="17" stroke="#00d9ff" stroke-width="1.6"/><circle cx="17" cy="28" r="1.6" fill="#00d9ff"/></svg>
@@ -173,7 +181,7 @@
       <div class="feat-card">
         <svg class="feat-icon" viewBox="0 0 34 34"><circle cx="8" cy="6" r="2.4" fill="#a855f7"/><circle cx="8" cy="17" r="2.4" fill="#a855f7"/><circle cx="8" cy="28" r="2.4" fill="#ff2e9a"/><circle cx="26" cy="17" r="3" fill="#ff2e9a"/><line x1="8" y1="6" x2="8" y2="28" stroke="#a855f7" stroke-width="1"/><line x1="8" y1="17" x2="26" y2="17" stroke="#a855f7" stroke-width="1"/></svg>
         <div class="feat-title">Attack-surface simulation</div>
-        <div class="feat-body">Walks the identity graph from an attacker's perspective, tracing plausible paths from a public username to a high-value account.</div>
+        <div class="feat-body">Simulates potential recovery disruption and protective changes using user-entered dependencies.</div>
       </div>
       <div class="feat-card">
         <svg class="feat-icon" viewBox="0 0 34 34"><rect x="5" y="5" width="24" height="24" rx="2" fill="none" stroke="#ff2e9a" stroke-width="1.4"/><line x1="10" y1="13" x2="24" y2="13" stroke="#ff2e9a" stroke-width="1.3"/><line x1="10" y1="19" x2="20" y2="19" stroke="#ff2e9a" stroke-width="1.3"/><line x1="10" y1="25" x2="17" y2="25" stroke="#ff2e9a" stroke-width="1.3"/></svg>
